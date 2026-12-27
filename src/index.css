@@ -1,0 +1,116 @@
+@import "tailwindcss";
+
+@theme {
+  --color-mova-bg: #f5efe9;
+  --color-mova-surface: #ffffff;
+  --color-mova-primary: #b98283;
+  --color-mova-primary-hover: #a56e6f;
+  --color-mova-primary-deep: #965f61;
+  --color-mova-secondary: #e8d5d0;
+  --color-mova-secondary-soft: #f2e8e4;
+  --color-mova-support: #80636a;
+  --color-mova-text: #383331;
+  --color-mova-border: #e5d8d3;
+  --color-mova-divider: #ece2dd;
+
+  --font-serif: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+  --font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+
+  --radius-mova: 16px;
+}
+
+@layer base {
+  html {
+    background-color: var(--color-mova-bg);
+    color: var(--color-mova-text);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: var(--color-mova-bg);
+    color: var(--color-mova-text);
+    min-height: 100dvh;
+    overflow-x: hidden;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: var(--font-serif);
+    text-wrap: balance;
+  }
+
+  button,
+  a,
+  input,
+  textarea,
+  select {
+    outline-color: var(--color-mova-primary);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-mova-primary);
+    outline-offset: 2px;
+  }
+}
+
+.mova-card {
+  background-color: var(--color-mova-surface);
+  border-radius: 16px;
+  box-shadow: 0 2px 16px -4px rgba(56, 51, 49, 0.06), 0 0 0 1px rgba(229, 216, 211, 0.65);
+}
+
+.mova-card-hover {
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.mova-card-hover:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 26px -8px rgba(56, 51, 49, 0.1), 0 0 0 1px rgba(185, 130, 131, 0.4);
+}
+
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes movaFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-mova-in {
+  animation: movaFadeIn 220ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-mova-in {
+    animation: none;
+  }
+
+  .mova-card-hover {
+    transition: none;
+  }
+
+  .mova-card-hover:hover {
+    transform: none;
+  }
+
+  html {
+    scroll-behavior: auto;
+  }
+}

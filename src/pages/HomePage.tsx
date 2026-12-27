@@ -1,0 +1,479 @@
+import { useState } from 'react';
+import { ArrowRight, Plus, Briefcase, Wallet, BookOpen, Compass, Check } from 'lucide-react';
+import { DreamAlignmentCard } from '../components/DreamAlignmentCard';
+import { QuarterFocusCard } from '../components/QuarterFocusCard';
+import { SafeImage } from '../components/SafeImage';
+import { UpcomingDeadlinesBanner } from '../components/UpcomingDeadlinesBanner';
+import {
+  MICRO_ACTIONS_BY_CATEGORY,
+  QUICK_CHECKIN_OPTIONS,
+  pickAffirmationForCheckIn,
+  type QuickCheckInOption,
+} from '../data/wellness';
+import {
+  EDITORIAL_ASSETS,
+  formatCompletedGoalsLabel,
+  getActiveUser,
+  getCompletedGoalsCount,
+  getGoalsByCategory,
+  getPrimaryVisionBoard,
+} from '../services/storage';
+import { GOAL_CATEGORIES } from '../types/mova';
+import type { GoalCategory, JournalMood, MovaDatabase, RouteKey } from '../types/mova';
+
+interface HomePageProps {
+  db: MovaDatabase;
+  onNavigate: (route: RouteKey) => void;
+  onOpenCategory: (category: GoalCategory) => void;
+  onSaveFocusAreas: (areas: GoalCategory[]) => void;
+  onSaveMonthlyNoItems: (items: string[]) => void;
+  onCompleteGoal: (goalId: string) => void;
+  onSnoozeGoal: (goalId: string, nextDateIso: string) => void;
+  onSaveQuickCheckIn: (input: { mood: JournalMood; label: string; affirmation: string }) => void;
+}
+
+export function HomePage({
+  db,
+  onNavigate,
+  onOpenCategory,
+  onSaveFocusAreas,
+  onSaveMonthlyNoItems,
+  onCompleteGoal,
+  onSnoozeGoal,
+  onSaveQuickCheckIn,
+}: HomePageProps) {
+  const user = getActiveUser(db);
+  const board = getPrimaryVisionBoard(db);
+  const boardItemCount = db.board_items.length;
+
+  const [selectedCheckIn, setSelectedCheckIn] = useState<QuickCheckInOption['key'] | null>(null);
+  const [checkInSeed, setCheckInSeed] = useState(0);
+  const [checkInSaved, setCheckInSaved] = useState(false);
+  const [microArea, setMicroArea] = useState<GoalCategory>('Carreira');
+
+  const activeCheckInOption = selectedCheckIn
+    ? QUICK_CHECKIN_OPTIONS.find((item) => item.key === selectedCheckIn) ?? null
+    : null;
+  const activeAffirmation = selectedCheckIn
+    ? pickAffirmationForCheckIn(selectedCheckIn, checkInSeed)
+    : '';
+
+  const careerGoals = getGoalsByCategory(db, 'Carreira');
+  const careerCompleted = getCompletedGoalsCount(db, 'Carreira');
+  const careerProgress =
+    careerGoals.length > 0 ? Math.round((careerCompleted / careerGoals.length) * 100) : 0;
+
+  const financeGoals = getGoalsByCategory(db, 'Finanças');
+  const financeCompleted = getCompletedGoalsCount(db, 'Finanças');
+  const financeProgress =
+    financeGoals.length > 0 ? Math.round((financeCompleted / financeGoals.length) * 100) : 0;
+
+  const totalCompletedSteps = db.goal_steps.filter((s) => s.is_completed).length;
+  const totalSteps = db.goal_steps.length;
+  const journalCount = db.journal_entries.length;
+
+  return (
+    <div className="p-6 lg:p-10 animate-mova-in space-y-8 lg:space-y-10">
+      {/* Greeting Header */}
+      <header className="space-y-2 max-w-2xl">
+        <p className="text-[11px] font-semibold tracking-[0.18em] text-[#80636A]">
+          BEM-VINDA DE VOLTA ♡
+        </p>
+        <h1 className="font-serif text-[36px] sm:text-[42px] lg:text-[48px] font-medium leading-[1.08] text-[#383331] tracking-[-0.01em]">
+          Seus sonhos em movimento.
+        </h1>
+        <p className="text-[15px] sm:text-base text-[#80636A] leading-relaxed pt-1">
+          Um passo de cada vez. Uma vida com intenção.
+        </p>
+      </header>
+
+      {/* Primary Hero Card: Vision Board 2027 */}
+      <section aria-labelledby="vision-board-heading">
+        <div className="mova-card overflow-hidden grid grid-cols-1 md:grid-cols-[1.15fr_0.85fr] items-stretch">
+          <div className="p-6 sm:p-8 lg:p-9 flex flex-col justify-between gap-6">
+            <div className="space-y-3">
+              <p
+                id="vision-board-heading"
+                className="text-[11px] font-semibold tracking-[0.18em] text-[#B98283]"
+              >
+                SEU VISION BOARD {board.year}
+              </p>
+              <h2 className="font-serif text-[28px] sm:text-[32px] font-medium leading-[1.16] text-[#383331]">
+                {boardItemCount === 0
+                  ? 'Transforme seus sonhos em um espaço visual calmo e inspirador'
+                  : `${boardItemCount} ${boardItemCount === 1 ? 'inspiração reunida' : 'inspirações reunidas'} para ${board.year}`}
+              </h2>
+              <p className="text-sm sm:text-[15px] text-[#80636A] leading-relaxed max-w-md">
+                {boardItemCount === 0
+                  ? 'Reúna referências, afirmações e intenções para manter foco no que realmente importa ao longo do ano.'
+                  : 'Continue cultivando seu quadro com novas imagens, palavras-âncora e escolhas intencionais.'}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-4 pt-1">
+              <button
+                type="button"
+                onClick={() => onNavigate('quadro')}
+                className="inline-flex items-center justify-center gap-2 min-h-[46px] px-6 py-2.5 rounded-[12px] bg-[#B98283] hover:bg-[#A56E6F] active:scale-[0.99] text-[#FFFFFF] text-sm font-medium transition-all whitespace-nowrap cursor-pointer"
+              >
+                <span>Criar meu Vision Board +</span>
+              </button>
+
+              {boardItemCount > 0 && (
+                <span className="text-xs text-[#80636A] tabular-nums">
+                  {boardItemCount} {boardItemCount === 1 ? 'item salvo' : 'itens salvos'}
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="relative min-h-[200px] md:min-h-[260px] overflow-hidden bg-[#E8D5D0]">
+            <SafeImage
+              src={EDITORIAL_ASSETS.visionBoardHero}
+              alt="Caderno de linho aberto com flores secas em tom rosa antigo e cartões de inspiração"
+              fallbackTitle="Vision Board 2027"
+              className="w-full h-full object-cover object-center"
+            />
+            <div
+              aria-hidden="true"
+              className="hidden md:block absolute inset-y-0 left-0 w-16 bg-gradient-to-r from-[#FFFFFF] via-[#FFFFFF]/30 to-transparent pointer-events-none"
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* Prazos próximos (só exibe se houver metas vencidas ou nos próximos 30 dias) */}
+      <UpcomingDeadlinesBanner
+        goals={db.goals}
+        boardItems={db.board_items}
+        onCompleteGoal={onCompleteGoal}
+        onSnoozeGoal={onSnoozeGoal}
+        onOpenGoals={() => onNavigate('metas')}
+        maxItems={3}
+      />
+
+      {/* Blindagem de foco: Foco do Trimestre + Limites do mês */}
+      <QuarterFocusCard
+        focusAreas={user.quarter_focus_areas ?? []}
+        monthlyNoItems={user.monthly_no_items ?? []}
+        onSaveFocusAreas={onSaveFocusAreas}
+        onSaveMonthlyNoItems={onSaveMonthlyNoItems}
+        onOpenCategory={onOpenCategory}
+        compact
+      />
+
+      {/* Quick 1-Tap Emotional Check-In & Daily Micro-Action */}
+      <section aria-label="Check-in rápido e micro-ação do dia" className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div className="mova-card p-6 sm:p-7 space-y-4">
+          <div className="space-y-1">
+            <p className="text-[11px] font-semibold tracking-[0.18em] text-[#B98283]">
+              CHECK-IN DE 1 TOQUE
+            </p>
+            <h2 className="font-serif text-[25px] font-medium text-[#383331] leading-tight">
+              Como você está agora?
+            </h2>
+          </div>
+
+          <div role="group" aria-label="Como você está se sentindo agora" className="flex flex-wrap gap-2">
+            {QUICK_CHECKIN_OPTIONS.map((option) => {
+              const active = selectedCheckIn === option.key;
+              return (
+                <button
+                  key={option.key}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => {
+                    if (selectedCheckIn === option.key) {
+                      setCheckInSeed((s) => s + 1);
+                    } else {
+                      setSelectedCheckIn(option.key);
+                      setCheckInSeed(0);
+                    }
+                    setCheckInSaved(false);
+                  }}
+                  className={`min-h-[40px] px-4 rounded-[12px] text-sm border transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-[#F2E8E4] border-[#B98283] text-[#383331] font-medium'
+                      : 'bg-[#FFFFFF] border-[#E5D8D3] text-[#80636A] hover:text-[#383331]'
+                  }`}
+                >
+                  {option.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {activeCheckInOption ? (
+            <div className="pt-3 border-t border-[#ECE2DD] space-y-3 animate-mova-in">
+              <p className="font-serif italic text-[21px] text-[#383331] leading-snug">
+                “{activeAffirmation}”
+              </p>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs text-[#80636A]">{activeCheckInOption.supportText}</p>
+                {checkInSaved ? (
+                  <span className="inline-flex items-center gap-1 text-xs font-medium text-[#965F61] whitespace-nowrap">
+                    <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                    Salvo no diário
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onSaveQuickCheckIn({
+                        mood: activeCheckInOption.mood,
+                        label: activeCheckInOption.label,
+                        affirmation: activeAffirmation,
+                      });
+                      setCheckInSaved(true);
+                    }}
+                    className="text-xs font-medium text-[#965F61] underline underline-offset-4 hover:text-[#383331] cursor-pointer whitespace-nowrap"
+                  >
+                    Registrar no diário
+                  </button>
+                )}
+              </div>
+            </div>
+          ) : (
+            <p className="text-xs text-[#80636A] pt-1">
+              Toque em uma palavra para receber uma afirmação curta feita para o seu momento.
+            </p>
+          )}
+        </div>
+
+        <div className="mova-card p-6 sm:p-7 space-y-4">
+          <div className="space-y-1">
+            <p className="text-[11px] font-semibold tracking-[0.18em] text-[#B98283]">
+              MICRO-AÇÃO SUGERIDA
+            </p>
+            <h2 className="font-serif text-[25px] font-medium text-[#383331] leading-tight">
+              Um passo leve em {microArea}
+            </h2>
+          </div>
+
+          <div
+            role="group"
+            aria-label="Escolher área para ver micro-ação"
+            className="flex items-center gap-1.5 overflow-x-auto pb-1"
+          >
+            {GOAL_CATEGORIES.map((cat) => {
+              const active = microArea === cat;
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setMicroArea(cat)}
+                  className={`min-h-[34px] px-3 rounded-[10px] text-xs whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-[#383331] text-[#FFFFFF] font-medium'
+                      : 'bg-[#FAF6F2] text-[#80636A] border border-[#E5D8D3] hover:text-[#383331]'
+                  }`}
+                >
+                  {cat === 'Saúde e autocuidado' ? 'Saúde' : cat}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="pt-3 border-t border-[#ECE2DD] flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            <p className="text-sm text-[#383331] leading-relaxed">
+              {MICRO_ACTIONS_BY_CATEGORY[microArea]}
+            </p>
+            <button
+              type="button"
+              onClick={() => onOpenCategory(microArea)}
+              className="text-xs font-medium text-[#965F61] underline underline-offset-4 hover:text-[#383331] whitespace-nowrap shrink-0 self-start sm:self-end cursor-pointer"
+            >
+              Ver área
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* Section: Minhas metas */}
+      <section aria-labelledby="my-goals-heading" className="space-y-4">
+        <div className="flex items-baseline justify-between gap-4">
+          <h2
+            id="my-goals-heading"
+            className="font-serif text-[26px] sm:text-[30px] font-medium text-[#383331] leading-tight"
+          >
+            Minhas metas
+          </h2>
+          <button
+            type="button"
+            onClick={() => onNavigate('metas')}
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-[#80636A] hover:text-[#B98283] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <span>Ver todas</span>
+            <ArrowRight className="w-4 h-4" strokeWidth={1.7} aria-hidden="true" />
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          {/* Card: Carreira */}
+          <button
+            type="button"
+            onClick={() => onOpenCategory('Carreira')}
+            className="mova-card mova-card-hover overflow-hidden text-left group w-full flex flex-col cursor-pointer"
+          >
+            <div className="aspect-[16/9] w-full overflow-hidden bg-[#E8D5D0] relative">
+              <SafeImage
+                src={EDITORIAL_ASSETS.careerCard}
+                alt="Mesa serena de trabalho com caderno em linho e vaso cerâmico"
+                fallbackTitle="Carreira"
+                className="w-full h-full object-cover object-center transition-transform duration-300 group-hover:scale-[1.03]"
+              />
+            </div>
+
+            <div className="p-6 flex-1 flex flex-col justify-between gap-5 w-full">
+              <div className="flex items-start justify-between gap-4">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 text-[#B98283]">
+                    <Briefcase className="w-4 h-4 shrink-0" strokeWidth={1.7} aria-hidden="true" />
+                    <span className="text-[11px] font-medium tracking-[0.12em] uppercase text-[#80636A]">
+                      Área de foco
+                    </span>
+                  </div>
+                  <h3 className="font-serif text-[26px] font-medium text-[#383331] leading-tight">
+                    Carreira
+                  </h3>
+                  <p className="text-sm text-[#80636A] tabular-nums">
+                    {formatCompletedGoalsLabel(careerCompleted)}
+                  </p>
+                </div>
+
+                <span
+                  aria-hidden="true"
+                  className="w-10 h-10 rounded-full bg-[#F5EFE9] group-hover:bg-[#E8D5D0] flex items-center justify-center text-[#80636A] group-hover:text-[#383331] transition-colors shrink-0"
+                >
+                  <ArrowRight className="w-4 h-4" strokeWidth={1.8} />
+                </span>
+              </div>
+
+              <div className="space-y-2">
+                <div className="h-1.5 w-full rounded-full bg-[#E8D5D0]/70 overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-[#B98283] transition-all duration-300"
+                    style={{ width: `${careerProgress}%` }}
+                  />
+                </div>
+                <div className="flex items-center justify-between text-xs text-[#80636A] tabular-nums">
+                  <span>
+                    {careerGoals.length} {careerGoals.length === 1 ? 'meta ativa' : 'metas ativas'}
+                  </span>
+                  <span>{careerProgress}%</span>
+                </div>
+              </div>
+            </div>
+          </button>
+
+          {/* Card: Finanças */}
+          <button
+            type="button"
+            onClick={() => onOpenCategory('Finanças')}
+            className="mova-card mova-card-hover overflow-hidden text-left group w-full flex flex-col cursor-pointer"
+          >
+            <div className="aspect-[16/9] w-full overflow-hidden bg-[#E8D5D0] relative">
+              <SafeImage
+                src={EDITORIAL_ASSETS.financeCard}
+                alt="Bandeja em travertino com caderno de planejamento e xícara de chá"
+                fallbackTitle="Finanças"
+                className="w-full h-full object-cover object-center transition-transform duration-300 group-hover:scale-[1.03]"
+              />
+            </div>
+
+            <div className="p-6 flex-1 flex flex-col justify-between gap-5 w-full">
+              <div className="flex items-start justify-between gap-4">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 text-[#B98283]">
+                    <Wallet className="w-4 h-4 shrink-0" strokeWidth={1.7} aria-hidden="true" />
+                    <span className="text-[11px] font-medium tracking-[0.12em] uppercase text-[#80636A]">
+                      Área de foco
+                    </span>
+                  </div>
+                  <h3 className="font-serif text-[26px] font-medium text-[#383331] leading-tight">
+                    Finanças
+                  </h3>
+                  <p className="text-sm text-[#80636A] tabular-nums">
+                    {formatCompletedGoalsLabel(financeCompleted)}
+                  </p>
+                </div>
+
+                <span
+                  aria-hidden="true"
+                  className="w-10 h-10 rounded-full bg-[#F5EFE9] group-hover:bg-[#E8D5D0] flex items-center justify-center text-[#80636A] group-hover:text-[#383331] transition-colors shrink-0"
+                >
+                  <ArrowRight className="w-4 h-4" strokeWidth={1.8} />
+                </span>
+              </div>
+
+              <div className="space-y-2">
+                <div className="h-1.5 w-full rounded-full bg-[#E8D5D0]/70 overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-[#B98283] transition-all duration-300"
+                    style={{ width: `${financeProgress}%` }}
+                  />
+                </div>
+                <div className="flex items-center justify-between text-xs text-[#80636A] tabular-nums">
+                  <span>
+                    {financeGoals.length} {financeGoals.length === 1 ? 'meta ativa' : 'metas ativas'}
+                  </span>
+                  <span>{financeProgress}%</span>
+                </div>
+              </div>
+            </div>
+          </button>
+        </div>
+      </section>
+
+      {/* Sonhos com meta ativa vs Apenas no quadro */}
+      <DreamAlignmentCard db={db} onNavigate={onNavigate} compact />
+
+      {/* Quiet Companion Row: Diário & Evolução */}
+      <section aria-label="Atalhos da jornada" className="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <button
+          type="button"
+          onClick={() => onNavigate('diario')}
+          className="mova-card mova-card-hover p-6 flex items-center justify-between gap-4 text-left cursor-pointer"
+        >
+          <div className="flex items-start gap-4 min-w-0">
+            <span className="w-10 h-10 rounded-[12px] bg-[#F2E8E4] text-[#B98283] flex items-center justify-center shrink-0">
+              <BookOpen className="w-[18px] h-[18px]" strokeWidth={1.7} aria-hidden="true" />
+            </span>
+            <div className="min-w-0 space-y-1">
+              <h3 className="font-serif text-[22px] font-medium text-[#383331] leading-snug">
+                Diário de intenção
+              </h3>
+              <p className="text-sm text-[#80636A] leading-snug tabular-nums">
+                {journalCount === 0
+                  ? 'Registre como você quer se sentir hoje'
+                  : `${journalCount} ${journalCount === 1 ? 'reflexão salva' : 'reflexões salvas'}`}
+              </p>
+            </div>
+          </div>
+          <Plus className="w-5 h-5 text-[#80636A] shrink-0" strokeWidth={1.7} aria-hidden="true" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigate('evolucao')}
+          className="mova-card mova-card-hover p-6 flex items-center justify-between gap-4 text-left cursor-pointer"
+        >
+          <div className="flex items-start gap-4 min-w-0">
+            <span className="w-10 h-10 rounded-[12px] bg-[#F2E8E4] text-[#B98283] flex items-center justify-center shrink-0">
+              <Compass className="w-[18px] h-[18px]" strokeWidth={1.7} aria-hidden="true" />
+            </span>
+            <div className="min-w-0 space-y-1">
+              <h3 className="font-serif text-[22px] font-medium text-[#383331] leading-snug">
+                Acompanhar evolução
+              </h3>
+              <p className="text-sm text-[#80636A] leading-snug tabular-nums">
+                {totalCompletedSteps} de {totalSteps} passos concluídos
+              </p>
+            </div>
+          </div>
+          <ArrowRight className="w-5 h-5 text-[#80636A] shrink-0" strokeWidth={1.7} aria-hidden="true" />
+        </button>
+      </section>
+    </div>
+  );
+}

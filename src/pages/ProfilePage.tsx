@@ -258,7 +258,7 @@ export function ProfilePage({
                 {db.board_items.filter((i) => i.is_private).length === 1
                   ? 'item privado protegido'
                   : 'itens privados protegidos'}{' '}
-                · Quando ativo, oculta automaticamente imagens e títulos sensíveis no Quadro e em compartilhamentos.
+                · Quando ativo, oculta automaticamente imagens e títulos sensíveis no Vision Board e em compartilhamentos.
               </p>
             </div>
           </div>

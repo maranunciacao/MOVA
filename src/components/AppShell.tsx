@@ -18,7 +18,7 @@ interface NavItem {
 
 export const NAV_ITEMS: NavItem[] = [
   { key: 'inicio', label: 'Início', shortLabel: 'Início', icon: Home },
-  { key: 'quadro', label: 'Quadro', shortLabel: 'Quadro', icon: LayoutGrid },
+  { key: 'quadro', label: 'Vision Board', shortLabel: 'Vision Board', icon: LayoutGrid },
   { key: 'metas', label: 'Metas', shortLabel: 'Metas', icon: Target },
   { key: 'diario', label: 'Diário', shortLabel: 'Diário', icon: BookOpen },
   { key: 'evolucao', label: 'Evolução', shortLabel: 'Evolução', icon: TrendingUp },
@@ -134,17 +134,20 @@ export function AppShell({ activeRoute, onNavigate, user, children }: AppShellPr
         aria-label="Navegação inferior"
         className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#FFFFFF]/95 backdrop-blur-md border-t border-[#E5D8D3] pb-safe"
       >
-        <div className="grid grid-cols-6 items-center h-16 px-1">
+        <div className="flex items-stretch justify-between h-16 px-1">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const isActive = item.key === activeRoute;
+            const isWide = item.key === 'quadro';
             return (
               <button
                 key={item.key}
                 type="button"
                 onClick={() => onNavigate(item.key)}
                 aria-current={isActive ? 'page' : undefined}
-                className={`relative flex flex-col items-center justify-center min-h-[44px] h-full gap-1 transition-colors ${
+                className={`relative flex flex-col items-center justify-center min-h-[44px] h-full gap-1 transition-colors shrink-0 ${
+                  isWide ? 'flex-[1.55] px-1' : 'flex-1 px-0.5'
+                } ${
                   isActive ? 'text-[#B98283]' : 'text-[#80636A] hover:text-[#383331]'
                 }`}
               >
@@ -160,7 +163,7 @@ export function AppShell({ activeRoute, onNavigate, user, children }: AppShellPr
                   aria-hidden="true"
                 />
                 <span
-                  className={`text-[10px] leading-none whitespace-nowrap tracking-[-0.01em] ${
+                  className={`text-[9.5px] sm:text-[10px] leading-none whitespace-nowrap tracking-[-0.02em] ${
                     isActive ? 'font-semibold text-[#383331]' : 'font-medium text-[#80636A]'
                   }`}
                 >

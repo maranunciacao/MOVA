@@ -770,7 +770,7 @@ export function GoalsPage({
                               >
                                 <Link2 className="w-3 h-3 shrink-0" aria-hidden="true" />
                                 <span className="truncate">
-                                  Vinculada ao quadro: {linkedItem.title}
+                                  Vinculada ao Vision Board: {linkedItem.title}
                                 </span>
                               </button>
                             </div>
@@ -1123,7 +1123,7 @@ export function GoalsPage({
                           onClick={() => openEditModal(goal)}
                           className="text-[#80636A] hover:text-[#383331] underline underline-offset-4 cursor-pointer"
                         >
-                          {goal.board_item_id ? 'Editar meta' : 'Editar ou vincular ao quadro'}
+                          {goal.board_item_id ? 'Editar meta' : 'Editar ou vincular ao Vision Board'}
                         </button>
                         {!isDone && (
                           <button
@@ -1214,7 +1214,7 @@ export function GoalsPage({
                 Exemplos prontos por área
               </h2>
               <p className="text-xs text-[#80636A]">
-                Ao adicionar, a meta já é vinculada a um cartão polaroid no seu quadro "{primaryBoard.title}".
+                Ao adicionar, a meta já é vinculada a um cartão polaroid no seu Vision Board "{primaryBoard.title}".
               </p>
             </div>
 
@@ -1314,7 +1314,7 @@ export function GoalsPage({
                               className="inline-flex items-center gap-1 text-[11px] font-medium text-[#965F61] underline underline-offset-4 hover:text-[#383331] cursor-pointer"
                             >
                               <Link2 className="w-3 h-3" aria-hidden="true" />
-                              Ver no quadro
+                              Ver no Vision Board
                             </button>
                           ) : (
                             <button
@@ -1323,7 +1323,7 @@ export function GoalsPage({
                               className="inline-flex items-center gap-1 text-[11px] font-medium text-[#965F61] underline underline-offset-4 hover:text-[#383331] cursor-pointer"
                             >
                               <Link2 className="w-3 h-3" aria-hidden="true" />
-                              Vincular ao quadro
+                              Vincular ao Vision Board
                             </button>
                           )}
                         </>
@@ -1573,7 +1573,7 @@ export function GoalsPage({
                 >
                   {!editingGoalId && (
                     <option value="__create__">
-                      Criar novo cartão polaroid no quadro "{primaryBoard.title}"
+                      Criar novo cartão polaroid no Vision Board "{primaryBoard.title}"
                     </option>
                   )}
                   <option value="">Não vincular agora</option>

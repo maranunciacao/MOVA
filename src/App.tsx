@@ -196,7 +196,7 @@ export default function App() {
       addGoal(prev, {
         category: item.category,
         title: item.title,
-        description: item.content || `Inspiração vinda do quadro "${primaryBoard.title}".`,
+        description: item.content || `Inspiração vinda do Vision Board "${primaryBoard.title}".`,
         priority: 'medium',
         target_date: `${activeUser.focus_year}-12-15`,
         board_item_id: item.id,

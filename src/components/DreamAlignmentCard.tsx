@@ -26,7 +26,7 @@ export function DreamAlignmentCard({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
           <p className="text-[11px] font-semibold tracking-[0.18em] text-[#B98283]">
-            CONEXÃO ENTRE QUADRO E AÇÃO
+            CONEXÃO ENTRE VISION BOARD E AÇÃO
           </p>
           <h2
             id="dream-alignment-heading"
@@ -34,7 +34,7 @@ export function DreamAlignmentCard({
               compact ? 'text-[22px]' : 'text-[26px]'
             }`}
           >
-            Sonhos com meta ativa vs. apenas no quadro
+            Sonhos com meta ativa vs. apenas no Vision Board
           </h2>
         </div>
 
@@ -60,7 +60,7 @@ export function DreamAlignmentCard({
         </div>
 
         <div className="p-4 rounded-[12px] bg-[#FAF6F2] border border-[#ECE2DD] space-y-1.5">
-          <p className="text-xs text-[#80636A]">Apenas no quadro</p>
+          <p className="text-xs text-[#80636A]">Apenas no Vision Board</p>
           <p className="mova-num text-[30px] font-medium leading-none text-[#383331]">
             {stats.dreamsOnlyOnBoard}
             {total > 0 && <span className="text-sm font-normal text-[#80636A] ml-1.5">{boardOnlyPct}%</span>}
@@ -86,7 +86,7 @@ export function DreamAlignmentCard({
           </div>
           <p className="text-xs text-[#80636A] leading-relaxed tabular-nums">
             {stats.totalDreams}{' '}
-            {stats.totalDreams === 1 ? 'sonho no quadro' : 'sonhos no quadro'}
+            {stats.totalDreams === 1 ? 'sonho no Vision Board' : 'sonhos no Vision Board'}
             {stats.dreamsWithCompletedGoalOnly > 0
               ? ` · ${stats.dreamsWithCompletedGoalOnly} com meta já conquistada`
               : ''}

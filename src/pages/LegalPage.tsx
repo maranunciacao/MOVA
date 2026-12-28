@@ -167,7 +167,7 @@ export function LegalPage({
                 <ul className="list-disc pl-5 space-y-1.5 text-[15px] text-[#383331]/90 leading-relaxed">
                   <li>
                     <strong>Acesso e edição:</strong> consulte e altere suas informações a qualquer
-                    momento nas telas de Perfil, Quadro, Metas e Diário.
+                    momento nas telas de Perfil, Vision Board, Metas e Diário.
                   </li>
                   <li>
                     <strong>Portabilidade (backup):</strong> exporte uma cópia integral em formato

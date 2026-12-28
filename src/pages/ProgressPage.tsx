@@ -194,14 +194,14 @@ export function ProgressPage({
         </div>
 
         <div className="mova-card p-5 space-y-2">
-          <p className="text-xs text-[#80636A]">Itens no quadro</p>
+          <p className="text-xs text-[#80636A]">Itens no Vision Board</p>
           <p className="mova-num text-[34px] font-medium leading-none text-[#383331]">
             {boardItems}
           </p>
         </div>
       </section>
 
-      {/* Sonhos com meta ativa vs. Apenas no quadro */}
+      {/* Sonhos com meta ativa vs. Apenas no Vision Board */}
       <DreamAlignmentCard db={db} onNavigate={onNavigate} />
 
       {/* Revisão semanal curta (3 perguntas) */}

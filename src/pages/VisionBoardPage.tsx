@@ -341,7 +341,7 @@ export function VisionBoardPage({
         recordHistorySnapshot();
         onDeleteItem(targetItem.id);
         setSelectedId(null);
-        flashStatus(`"${targetItem.title}" removido do quadro.`);
+        flashStatus(`"${targetItem.title}" removido do Vision Board.`);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -437,7 +437,7 @@ export function VisionBoardPage({
     flashStatus(
       newBoardMode === 'free'
         ? 'Free Vision Board criado.'
-        : 'Novo quadro guiado criado.',
+        : 'Novo Vision Board guiado criado.',
     );
   };
 
@@ -476,7 +476,7 @@ export function VisionBoardPage({
     flashStatus(
       libItem.isSensitive
         ? `"${libItem.title}" colado como conteúdo privado.`
-        : `"${libItem.title}" colado no quadro.`,
+        : `"${libItem.title}" colado no Vision Board.`,
     );
   };
 
@@ -521,7 +521,7 @@ export function VisionBoardPage({
     }));
     const shouldReplace = items.length === 0;
     onAddItemsBatch(inputs, 'scrapbook', shouldReplace);
-    flashStatus(`${inputs.length} inspirações sorteadas para o seu quadro.`);
+    flashStatus(`${inputs.length} inspirações sorteadas para o seu Vision Board.`);
   };
 
   const handleFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -607,8 +607,8 @@ export function VisionBoardPage({
 
     const feedbackLabel =
       modalMode === 'image'
-        ? 'Foto adicionada ao centro do quadro.'
-        : 'Frase adicionada ao centro do quadro.';
+        ? 'Foto adicionada ao centro do Vision Board.'
+        : 'Frase adicionada ao centro do Vision Board.';
     flashStatus(feedbackLabel);
     showToast(feedbackLabel, true);
   };
@@ -620,7 +620,7 @@ export function VisionBoardPage({
       subtitle: draftSubtitle.trim() || 'Colagem livre de sonhos, fotos e inspirações.',
     });
     setEditingHeader(false);
-    flashStatus(`Quadro salvo às ${formatTimeNow()}.`);
+    flashStatus(`Vision Board salvo às ${formatTimeNow()}.`);
   };
 
   const handleExplicitSave = () => {
@@ -631,11 +631,11 @@ export function VisionBoardPage({
       background_color: board.background_color,
       template: board.template,
     });
-    flashStatus(`Quadro salvo às ${formatTimeNow()}.`);
+    flashStatus(`Vision Board salvo às ${formatTimeNow()}.`);
   };
 
   const presetLabel = (preset: BoardExportPreset) =>
-    preset === 'wallpaper' ? 'Wallpaper celular' : preset === 'stories' ? 'Stories' : 'Quadro';
+    preset === 'wallpaper' ? 'Wallpaper celular' : preset === 'stories' ? 'Stories' : 'Vision Board';
 
   const handleExportStandard = async () => {
     setExporting(true);
@@ -799,7 +799,7 @@ export function VisionBoardPage({
           className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-[10px] bg-[#F2E8E4] hover:bg-[#E8D5D0] text-[#383331] text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer"
         >
           <Plus className="w-3.5 h-3.5 text-[#B98283]" aria-hidden="true" />
-          <span>Novo quadro</span>
+          <span>Novo Vision Board</span>
           {ENABLE_PREMIUM_PAYWALL &&
             !isPremium &&
             db.vision_boards.length >= FREE_PLAN_LIMITS.maxBoards && (
@@ -812,7 +812,7 @@ export function VisionBoardPage({
       <header className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div className="space-y-1.5 max-w-xl">
           <p className="text-[11px] font-semibold tracking-[0.18em] text-[#80636A]">
-            {board.mode === 'free' ? 'MODO LIVRE · SEM PRAZO' : `QUADRO GUIADO · ${board.year}`}
+            {board.mode === 'free' ? 'MODO LIVRE · SEM PRAZO' : `VISION BOARD GUIADO · ${board.year}`}
             {ENABLE_PREMIUM_PAYWALL
               ? ` · ${isPremium ? 'PLANO PREMIUM' : 'PLANO GRATUITO'}`
               : ''}
@@ -869,7 +869,7 @@ export function VisionBoardPage({
                     onClick={() => onDeleteBoard(board.id)}
                     className="text-xs text-[#80636A] hover:text-[#965F61] underline underline-offset-4 cursor-pointer"
                   >
-                    Excluir quadro
+                    Excluir Vision Board
                   </button>
                 )}
               </div>
@@ -886,7 +886,7 @@ export function VisionBoardPage({
             className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-[12px] bg-[#FFFFFF] border border-[#E5D8D3] hover:bg-[#FAF6F2] text-[#383331] text-sm font-medium transition-colors whitespace-nowrap cursor-pointer"
           >
             <Save className="w-4 h-4 text-[#80636A]" strokeWidth={1.7} aria-hidden="true" />
-            <span>Salvar quadro</span>
+            <span>Salvar Vision Board</span>
           </button>
 
           {ENABLE_PREMIUM_PAYWALL && !isPremium && (
@@ -927,7 +927,7 @@ export function VisionBoardPage({
       </header>
 
       {/* Studio Controls Toolbar */}
-      <section aria-label="Controles do quadro" className="mova-card p-4 sm:p-5 flex flex-col gap-4">
+      <section aria-label="Controles do Vision Board" className="mova-card p-4 sm:p-5 flex flex-col gap-4">
         <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-2">
             <button
@@ -970,7 +970,7 @@ export function VisionBoardPage({
 
           <div className="flex items-center gap-2.5 flex-wrap">
             <span className="text-xs text-[#80636A] whitespace-nowrap">Fundo:</span>
-            <div className="flex items-center gap-2" role="group" aria-label="Cor de fundo do quadro">
+            <div className="flex items-center gap-2" role="group" aria-label="Cor de fundo do Vision Board">
               {BOARD_BACKGROUND_SWATCHES.map((swatch) => {
                 const active = board.background_color.toLowerCase() === swatch.hex.toLowerCase();
                 return (
@@ -998,7 +998,7 @@ export function VisionBoardPage({
         </div>
 
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pt-3 border-t border-[#ECE2DD]">
-          <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5" role="group" aria-label="Templates do quadro">
+          <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5" role="group" aria-label="Templates do Vision Board">
             <span className="text-xs text-[#80636A] whitespace-nowrap mr-1">Estilo:</span>
             {TEMPLATES.map((tpl) => {
               const active = board.template === tpl.key;
@@ -1069,7 +1069,7 @@ export function VisionBoardPage({
             <span className="text-xs text-[#80636A] whitespace-nowrap mr-1">Exportar PNG:</span>
             {(
               [
-                { key: 'board', label: 'Quadro (16:10)' },
+                { key: 'board', label: 'Vision Board (16:10)' },
                 { key: 'wallpaper', label: 'Wallpaper celular' },
                 { key: 'stories', label: 'Stories' },
               ] as { key: BoardExportPreset; label: string }[]
@@ -1571,7 +1571,7 @@ export function VisionBoardPage({
                   recordHistorySnapshot();
                   onDeleteItem(selectedItem.id);
                   setSelectedId(null);
-                  flashStatus(`"${selectedItem.title}" removido do quadro.`);
+                  flashStatus(`"${selectedItem.title}" removido do Vision Board.`);
                 }}
                 aria-label={`Remover ${selectedItem.title}`}
                 title="Excluir item selecionado (Delete)"
@@ -1641,7 +1641,7 @@ export function VisionBoardPage({
                 Inspirações com 1 clique
               </h2>
               <p className="text-sm text-[#80636A]">
-                Busque por tema, clique ou arraste para colar no quadro. Depois, transforme em meta quando quiser.
+                Busque por tema, clique ou arraste para colar no Vision Board. Depois, transforme em meta quando quiser.
               </p>
             </div>
 
@@ -1902,7 +1902,7 @@ export function VisionBoardPage({
 
             <div className="space-y-4">
               <div className="space-y-1.5">
-                <span className="text-xs font-medium text-[#80636A] block">Tipo de quadro</span>
+                <span className="text-xs font-medium text-[#80636A] block">Tipo de Vision Board</span>
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
@@ -1931,7 +1931,7 @@ export function VisionBoardPage({
 
               <div className="space-y-1.5">
                 <label htmlFor="new-board-title" className="text-xs font-medium text-[#80636A]">
-                  Nome do quadro
+                  Nome do Vision Board
                 </label>
                 <input
                   id="new-board-title"
@@ -1974,7 +1974,7 @@ export function VisionBoardPage({
                 type="submit"
                 className="min-h-[42px] px-6 rounded-[12px] bg-[#B98283] hover:bg-[#A56E6F] text-[#FFFFFF] text-sm font-medium cursor-pointer"
               >
-                Criar quadro
+                Criar Vision Board
               </button>
             </div>
           </form>
@@ -2383,7 +2383,7 @@ export function VisionBoardPage({
               recordHistorySnapshot();
               onDeleteItem(selectedItem.id);
               setSelectedId(null);
-              flashStatus(`"${selectedItem.title}" removido do quadro.`);
+              flashStatus(`"${selectedItem.title}" removido do Vision Board.`);
             }}
             title="Remover item"
             aria-label={`Remover ${selectedItem.title}`}

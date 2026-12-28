@@ -131,7 +131,7 @@ export function HomePage({
               <p className="text-sm sm:text-[15px] text-[#80636A] leading-relaxed max-w-md">
                 {boardItemCount === 0
                   ? 'Reúna referências, afirmações e intenções para manter foco no que realmente importa ao longo do ano.'
-                  : 'Continue cultivando seu quadro com novas imagens, palavras-âncora e escolhas intencionais.'}
+                  : 'Continue cultivando seu Vision Board com novas imagens, palavras-âncora e escolhas intencionais.'}
               </p>
             </div>
 

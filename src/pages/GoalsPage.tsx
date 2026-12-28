@@ -8,6 +8,7 @@ import {
   Download,
   Image as ImageIcon,
   Link2,
+  ListChecks,
   Lock,
   Pause,
   Pencil,
@@ -17,6 +18,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { ENABLE_PREMIUM_PAYWALL } from '../config/appConfig';
 import { QuarterFocusCard } from '../components/QuarterFocusCard';
 import { SafeImage } from '../components/SafeImage';
 import { UpcomingDeadlinesBanner } from '../components/UpcomingDeadlinesBanner';
@@ -28,8 +30,10 @@ import {
   isGoalPrivate,
 } from '../utils/calendar';
 import {
+  ALL_GOAL_SUGGESTIONS,
   CATEGORY_DEFAULT_IMAGES,
   GOAL_SUGGESTIONS_BY_CATEGORY,
+  getSuggestedRoadmapForGoal,
   type GoalSuggestionTemplate,
 } from '../data/inspirationLibrary';
 import {
@@ -91,6 +95,9 @@ interface GoalsPageProps {
   onDeleteGoal: (goalId: string) => void;
   onAddStep: (goalId: string, title: string) => void;
   onToggleStep: (stepId: string) => void;
+  onUpdateStepTitle: (stepId: string, title: string) => void;
+  onReorderStep: (goalId: string, stepId: string, direction: 'up' | 'down') => void;
+  onLoadSuggestedSteps: (goalId: string, steps: string[]) => void;
   onDeleteStep: (stepId: string) => void;
   onOpenBoard: (itemId?: string) => void;
   onShareAchievement: (goalId: string) => void;
@@ -110,7 +117,8 @@ const PRIORITY_LABELS: Record<Goal['priority'], string> = {
   high: 'Alta',
 };
 
-const SUGGESTION_TABS: { key: GoalCategory; label: string }[] = [
+const SUGGESTION_TABS: { key: 'Todas' | GoalCategory; label: string }[] = [
+  { key: 'Todas', label: 'Todas' },
   { key: 'Finanças', label: 'Finanças' },
   { key: 'Estudos', label: 'Estudos' },
   { key: 'Carreira', label: 'Carreira' },
@@ -135,6 +143,9 @@ export function GoalsPage({
   onDeleteGoal,
   onAddStep,
   onToggleStep,
+  onUpdateStepTitle,
+  onReorderStep,
+  onLoadSuggestedSteps,
   onDeleteStep,
   onOpenBoard,
   onShareAchievement,
@@ -143,16 +154,18 @@ export function GoalsPage({
   const user = getActiveUser(db);
   const primaryBoard = getPrimaryVisionBoard(db);
   const isPremium = isPremiumUser(user);
-  const atFreeLimit = !isPremium && db.goals.length >= FREE_PLAN_LIMITS.maxGoals;
+  const atFreeLimit =
+    ENABLE_PREMIUM_PAYWALL && !isPremium && db.goals.length >= FREE_PLAN_LIMITS.maxGoals;
 
   const [selectedCategory, setSelectedCategory] = useState<'Todas' | GoalCategory>(initialCategory);
-  const [suggestionTab, setSuggestionTab] = useState<GoalCategory>(
-    initialCategory === 'Todas' ? 'Finanças' : initialCategory,
-  );
-  const [showSuggestions, setShowSuggestions] = useState(true);
+  const [suggestionTab, setSuggestionTab] = useState<'Todas' | GoalCategory>(initialCategory);
+  const [showSuggestions, setShowSuggestions] = useState(() => db.goals.length < 3);
   const [feedbackMessage, setFeedbackMessage] = useState('');
   const [expandedGoalId, setExpandedGoalId] = useState<string | null>(db.goals[0]?.id ?? null);
   const [stepDrafts, setStepDrafts] = useState<Record<string, string>>({});
+  const [editingStepId, setEditingStepId] = useState<string | null>(null);
+  const [editingStepTitle, setEditingStepTitle] = useState('');
+  const [roadmapFeedbackByGoal, setRoadmapFeedbackByGoal] = useState<Record<string, string>>({});
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -188,7 +201,10 @@ export function GoalsPage({
     selectedCategory === 'Todas' ? undefined : selectedCategory,
   );
 
-  const activeSuggestions = GOAL_SUGGESTIONS_BY_CATEGORY[suggestionTab] ?? [];
+  const activeSuggestions =
+    suggestionTab === 'Todas'
+      ? ALL_GOAL_SUGGESTIONS
+      : (GOAL_SUGGESTIONS_BY_CATEGORY[suggestionTab] ?? []);
 
   const flashFeedback = (msg: string) => {
     setFeedbackMessage(msg);
@@ -199,9 +215,7 @@ export function GoalsPage({
 
   const handleSelectCategoryFilter = (cat: 'Todas' | GoalCategory) => {
     setSelectedCategory(cat);
-    if (cat !== 'Todas') {
-      setSuggestionTab(cat);
-    }
+    setSuggestionTab(cat);
   };
 
   const handleQuickAddSuggestion = (sug: GoalSuggestionTemplate) => {
@@ -217,6 +231,8 @@ export function GoalsPage({
         description: sug.description,
         target_date: `${user.focus_year}-12-15`,
         priority: sug.priority,
+        completion_criteria: sug.completion_criteria ?? '',
+        next_15min_step: sug.next_15min_step ?? sug.steps[0] ?? '',
         initial_steps: sug.steps,
       },
       {
@@ -266,7 +282,8 @@ export function GoalsPage({
     setPriority(sug.priority);
     setSuggestedSteps(sug.steps);
     setFirstStep(sug.steps[0] ?? '');
-    setNext15MinStep(sug.steps[0] ?? '');
+    setCompletionCriteria(sug.completion_criteria ?? '');
+    setNext15MinStep(sug.next_15min_step ?? sug.steps[0] ?? '');
     setLinkedBoardItemId('__create__');
     setFormError('');
   };
@@ -412,6 +429,53 @@ export function GoalsPage({
     setStepDrafts((prev) => ({ ...prev, [goalId]: '' }));
   };
 
+  const handleStartEditStep = (stepId: string, currentTitle: string) => {
+    setEditingStepId(stepId);
+    setEditingStepTitle(currentTitle);
+  };
+
+  const handleSaveEditStep = (stepId: string) => {
+    const clean = editingStepTitle.trim();
+    if (clean) {
+      onUpdateStepTitle(stepId, clean);
+    }
+    setEditingStepId(null);
+    setEditingStepTitle('');
+  };
+
+  const handleCancelEditStep = () => {
+    setEditingStepId(null);
+    setEditingStepTitle('');
+  };
+
+  const handleLoadRoadmap = (goal: Goal, existingSteps: { title: string }[]) => {
+    const roadmap = getSuggestedRoadmapForGoal(goal.title, goal.category);
+    const existingNormalized = new Set(
+      existingSteps.map((s) => s.title.trim().toLowerCase()),
+    );
+    const newCount = roadmap.steps.filter(
+      (s) => !existingNormalized.has(s.trim().toLowerCase()),
+    ).length;
+
+    let msg = '';
+    if (newCount === 0) {
+      msg = 'Todas as etapas deste roteiro já estão no seu checklist.';
+    } else {
+      onLoadSuggestedSteps(goal.id, roadmap.steps);
+      msg =
+        newCount === 1
+          ? `1 nova etapa carregada (${roadmap.label}).`
+          : `${newCount} novas etapas carregadas (${roadmap.label}).`;
+    }
+
+    setRoadmapFeedbackByGoal((prev) => ({ ...prev, [goal.id]: msg }));
+    window.setTimeout(() => {
+      setRoadmapFeedbackByGoal((prev) =>
+        prev[goal.id] === msg ? { ...prev, [goal.id]: '' } : prev,
+      );
+    }, 5000);
+  };
+
   return (
     <div className="p-6 lg:p-10 animate-mova-in space-y-8">
       {/* Header */}
@@ -424,8 +488,14 @@ export function GoalsPage({
             Minhas metas
           </h1>
           <p className="text-[15px] text-[#80636A] tabular-nums">
-            {formatCompletedGoalsLabel(completedCount)} · {db.goals.length}
-            {!isPremium ? ` de ${FREE_PLAN_LIMITS.maxGoals} metas (Plano Gratuito)` : ' metas · Plano Premium'}
+            {formatCompletedGoalsLabel(completedCount)} · {db.goals.length}{' '}
+            {ENABLE_PREMIUM_PAYWALL
+              ? !isPremium
+                ? `de ${FREE_PLAN_LIMITS.maxGoals} metas (Plano Gratuito)`
+                : 'metas · Plano Premium'
+              : db.goals.length === 1
+                ? 'meta'
+                : 'metas'}
           </p>
         </div>
 
@@ -443,7 +513,7 @@ export function GoalsPage({
       <div
         role="group"
         aria-label="Filtrar metas por categoria"
-        className="flex items-center gap-2 overflow-x-auto pb-1"
+        className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1"
       >
         {(['Todas', ...GOAL_CATEGORIES] as const).map((cat) => {
           const active = selectedCategory === cat;
@@ -486,163 +556,6 @@ export function GoalsPage({
         onSnoozeGoal={onSnoozeGoal}
         showEmptyState
       />
-
-      {/* Blindagem de foco: Foco do Trimestre */}
-      <QuarterFocusCard
-        focusAreas={user.quarter_focus_areas ?? []}
-        monthlyNoItems={user.monthly_no_items ?? []}
-        onSaveFocusAreas={onSaveFocusAreas}
-        onSaveMonthlyNoItems={onSaveMonthlyNoItems}
-        onOpenCategory={(cat) => handleSelectCategoryFilter(cat)}
-      />
-
-      {/* Ready-to-Add Goal Suggestions (1 click + Vision Board link) */}
-      <section
-        aria-labelledby="goal-suggestions-heading"
-        className="mova-card p-5 sm:p-6 space-y-4"
-      >
-        <div className="space-y-3">
-          <div className="flex items-start justify-between gap-3">
-            <div className="space-y-0.5">
-              <p className="text-[11px] font-semibold tracking-[0.16em] uppercase text-[#B98283]">
-                Sugestões prontas · 1 clique
-              </p>
-              <h2
-                id="goal-suggestions-heading"
-                className="font-serif text-[24px] font-medium text-[#383331] leading-snug"
-              >
-                Exemplos prontos por área
-              </h2>
-              <p className="text-xs text-[#80636A]">
-                Ao adicionar, a meta já é vinculada a um cartão polaroid no seu quadro "{primaryBoard.title}".
-              </p>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setShowSuggestions((prev) => !prev)}
-              aria-expanded={showSuggestions}
-              aria-label={showSuggestions ? 'Recolher sugestões' : 'Expandir sugestões'}
-              className="min-w-[38px] min-h-[38px] rounded-[10px] border border-[#E5D8D3] bg-[#FFFFFF] flex items-center justify-center text-[#80636A] hover:text-[#383331] shrink-0 cursor-pointer"
-            >
-              {showSuggestions ? (
-                <ChevronUp className="w-4 h-4" aria-hidden="true" />
-              ) : (
-                <ChevronDown className="w-4 h-4" aria-hidden="true" />
-              )}
-            </button>
-          </div>
-
-          <div
-            role="group"
-            aria-label="Áreas com sugestões de metas"
-            className="flex items-center gap-2 overflow-x-auto pb-1"
-          >
-            {SUGGESTION_TABS.map((tab) => {
-              const active = suggestionTab === tab.key;
-              return (
-                <button
-                  key={tab.key}
-                  type="button"
-                  onClick={() => {
-                    setSuggestionTab(tab.key);
-                    setShowSuggestions(true);
-                  }}
-                  className={`min-h-[36px] px-3.5 rounded-[10px] text-xs transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                    active
-                      ? 'bg-[#383331] text-[#FFFFFF] font-medium'
-                      : 'bg-[#FAF6F2] text-[#80636A] border border-[#E5D8D3] hover:text-[#383331]'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {showSuggestions && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
-            {activeSuggestions.map((sug) => {
-              const existingGoal = db.goals.find(
-                (g) => g.title.trim().toLowerCase() === sug.title.trim().toLowerCase(),
-              );
-              const existingLinkedItem = existingGoal?.board_item_id
-                ? db.board_items.find((i) => i.id === existingGoal.board_item_id)
-                : null;
-
-              return (
-                <div
-                  key={sug.id}
-                  className="p-3.5 rounded-[14px] border border-[#ECE2DD] bg-[#FAF7F4]/75 flex items-start gap-3.5"
-                >
-                  <div className="w-16 h-16 rounded-[10px] overflow-hidden bg-[#E8D5D0] shrink-0 border border-[#E5D8D3]">
-                    <SafeImage
-                      src={sug.board_item.image_url}
-                      alt={sug.board_item.title}
-                      fallbackTitle={sug.board_item.title}
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-
-                  <div className="min-w-0 flex-1 space-y-1.5">
-                    <div className="space-y-0.5">
-                      <p className="text-[10px] font-semibold tracking-[0.12em] uppercase text-[#B98283]">
-                        {sug.category} · {sug.steps.length} etapas
-                      </p>
-                      <h3 className="font-serif text-[19px] font-medium text-[#383331] leading-snug">
-                        {sug.title}
-                      </h3>
-                      <p className="text-xs text-[#80636A] leading-relaxed line-clamp-2">
-                        {sug.description}
-                      </p>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                      {existingGoal ? (
-                        <>
-                          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#80636A]">
-                            <Check className="w-3.5 h-3.5 text-[#B98283]" aria-hidden="true" />
-                            Adicionada
-                          </span>
-                          {existingLinkedItem ? (
-                            <button
-                              type="button"
-                              onClick={() => onOpenBoard(existingLinkedItem.id)}
-                              className="inline-flex items-center gap-1 text-[11px] font-medium text-[#965F61] underline underline-offset-4 hover:text-[#383331] cursor-pointer"
-                            >
-                              <Link2 className="w-3 h-3" aria-hidden="true" />
-                              Ver no quadro
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => openEditModal(existingGoal)}
-                              className="inline-flex items-center gap-1 text-[11px] font-medium text-[#965F61] underline underline-offset-4 hover:text-[#383331] cursor-pointer"
-                            >
-                              <Link2 className="w-3 h-3" aria-hidden="true" />
-                              Vincular ao quadro
-                            </button>
-                          )}
-                        </>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => handleQuickAddSuggestion(sug)}
-                          className="inline-flex items-center gap-1.5 min-h-[34px] px-3 rounded-[10px] bg-[#B98283] hover:bg-[#A56E6F] text-[#FFFFFF] text-xs font-medium transition-colors cursor-pointer"
-                        >
-                          <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>Adicionar e vincular</span>
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
 
       {/* Goals List */}
       {filteredGoals.length === 0 ? (
@@ -964,50 +877,191 @@ export function GoalsPage({
                 {/* Expanded Checklist */}
                 {isExpanded && (
                   <div className="px-6 pb-6 pt-4 border-t border-[#ECE2DD] bg-[#FAF7F4]/60 space-y-4">
+                    <div className="space-y-1.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-[11px] font-semibold tracking-[0.12em] uppercase text-[#80636A]">
+                          Checklist de etapas · {completedSteps} de {steps.length}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => handleLoadRoadmap(goal, steps)}
+                          className="inline-flex items-center gap-1.5 min-h-[34px] px-3 rounded-[10px] border border-[#E5D8D3] bg-[#FFFFFF] hover:bg-[#F2E8E4] text-[#383331] text-xs font-medium transition-colors whitespace-nowrap cursor-pointer"
+                        >
+                          <ListChecks className="w-3.5 h-3.5 text-[#B98283]" aria-hidden="true" />
+                          <span>Carregar roteiro sugerido</span>
+                        </button>
+                      </div>
+                      {roadmapFeedbackByGoal[goal.id] && (
+                        <p className="text-xs text-[#965F61] animate-mova-in">
+                          {roadmapFeedbackByGoal[goal.id]}
+                        </p>
+                      )}
+                    </div>
+
                     {steps.length > 0 && (
                       <ul className="space-y-2">
-                        {steps.map((step) => (
-                          <li
-                            key={step.id}
-                            className="flex items-center justify-between gap-3 py-1"
-                          >
-                            <button
-                              type="button"
-                              onClick={() => onToggleStep(step.id)}
-                              className="flex items-center gap-3 text-left flex-1 min-w-0 min-h-[36px] cursor-pointer"
-                            >
-                              <span
-                                className={`w-5 h-5 rounded-[6px] border flex items-center justify-center shrink-0 transition-colors ${
-                                  step.is_completed
-                                    ? 'bg-[#B98283] border-[#B98283] text-[#FFFFFF]'
-                                    : 'border-[#B98283]/50 bg-[#FFFFFF]'
-                                }`}
-                              >
-                                {step.is_completed && (
-                                  <Check className="w-3 h-3" strokeWidth={2.5} aria-hidden="true" />
-                                )}
-                              </span>
-                              <span
-                                className={`text-sm leading-snug ${
-                                  step.is_completed
-                                    ? 'line-through text-[#80636A]'
-                                    : 'text-[#383331]'
-                                }`}
-                              >
-                                {step.title}
-                              </span>
-                            </button>
+                        {steps.map((step, stepIndex) => {
+                          const isEditingThisStep = editingStepId === step.id;
+                          const itemCalendarPayload = buildGoalCalendarPayload(
+                            goal,
+                            db.board_items,
+                            'next_step',
+                            { stepTitle: step.title },
+                          );
+                          const itemGcalUrl = buildGoogleCalendarUrl(itemCalendarPayload);
 
-                            <button
-                              type="button"
-                              onClick={() => onDeleteStep(step.id)}
-                              aria-label={`Excluir etapa ${step.title}`}
-                              className="min-w-[36px] min-h-[36px] rounded-full flex items-center justify-center text-[#80636A] hover:text-[#383331] hover:bg-[#ECE2DD] transition-colors shrink-0 cursor-pointer"
+                          return (
+                            <li
+                              key={step.id}
+                              className="rounded-[12px] bg-[#FFFFFF] border border-[#ECE2DD] px-3 py-2"
                             >
-                              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                            </button>
-                          </li>
-                        ))}
+                              {isEditingThisStep ? (
+                                <form
+                                  onSubmit={(e) => {
+                                    e.preventDefault();
+                                    handleSaveEditStep(step.id);
+                                  }}
+                                  className="flex flex-wrap items-center gap-2"
+                                >
+                                  <input
+                                    type="text"
+                                    autoFocus
+                                    value={editingStepTitle}
+                                    onChange={(e) => setEditingStepTitle(e.target.value)}
+                                    onKeyDown={(e) => {
+                                      if (e.key === 'Escape') {
+                                        handleCancelEditStep();
+                                      }
+                                    }}
+                                    aria-label="Editar texto da etapa"
+                                    className="flex-1 min-w-[160px] min-h-[36px] rounded-[9px] border border-[#B98283]/60 bg-[#FAF7F4] px-3 text-sm text-[#383331]"
+                                  />
+                                  <button
+                                    type="submit"
+                                    aria-label="Salvar alteração da etapa"
+                                    className="inline-flex items-center justify-center gap-1 min-h-[36px] px-3 rounded-[9px] bg-[#B98283] hover:bg-[#A56E6F] text-[#FFFFFF] text-xs font-medium cursor-pointer"
+                                  >
+                                    <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                                    <span>Salvar</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={handleCancelEditStep}
+                                    aria-label="Cancelar edição da etapa"
+                                    className="min-w-[36px] min-h-[36px] rounded-full flex items-center justify-center text-[#80636A] hover:bg-[#F5EFE9] cursor-pointer"
+                                  >
+                                    <X className="w-4 h-4" aria-hidden="true" />
+                                  </button>
+                                </form>
+                              ) : (
+                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => onToggleStep(step.id)}
+                                    className="flex items-center gap-3 text-left flex-1 min-w-0 min-h-[34px] cursor-pointer"
+                                  >
+                                    <span
+                                      className={`w-5 h-5 rounded-[6px] border flex items-center justify-center shrink-0 transition-colors ${
+                                        step.is_completed
+                                          ? 'bg-[#B98283] border-[#B98283] text-[#FFFFFF]'
+                                          : 'border-[#B98283]/50 bg-[#FFFFFF]'
+                                      }`}
+                                    >
+                                      {step.is_completed && (
+                                        <Check
+                                          className="w-3 h-3"
+                                          strokeWidth={2.5}
+                                          aria-hidden="true"
+                                        />
+                                      )}
+                                    </span>
+                                    <span
+                                      className={`text-sm leading-snug break-words ${
+                                        step.is_completed
+                                          ? 'line-through text-[#80636A]'
+                                          : 'text-[#383331]'
+                                      }`}
+                                    >
+                                      {step.title}
+                                    </span>
+                                  </button>
+
+                                  <div className="flex items-center justify-end gap-0.5 pl-8 sm:pl-0 shrink-0">
+                                    <button
+                                      type="button"
+                                      disabled={stepIndex === 0}
+                                      onClick={() => onReorderStep(goal.id, step.id, 'up')}
+                                      aria-label={`Mover etapa "${step.title}" para cima`}
+                                      title="Mover para cima"
+                                      className="min-w-[32px] min-h-[32px] rounded-full flex items-center justify-center text-[#80636A] hover:text-[#383331] hover:bg-[#F5EFE9] disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer"
+                                    >
+                                      <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={stepIndex === steps.length - 1}
+                                      onClick={() => onReorderStep(goal.id, step.id, 'down')}
+                                      aria-label={`Mover etapa "${step.title}" para baixo`}
+                                      title="Mover para baixo"
+                                      className="min-w-[32px] min-h-[32px] rounded-full flex items-center justify-center text-[#80636A] hover:text-[#383331] hover:bg-[#F5EFE9] disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer"
+                                    >
+                                      <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleStartEditStep(step.id, step.title)}
+                                      aria-label={`Editar etapa ${step.title}`}
+                                      title="Editar etapa"
+                                      className="min-w-[32px] min-h-[32px] rounded-full flex items-center justify-center text-[#80636A] hover:text-[#383331] hover:bg-[#F5EFE9] transition-colors cursor-pointer"
+                                    >
+                                      <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                                    </button>
+                                    <a
+                                      href={itemGcalUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      aria-label={
+                                        goalPrivate
+                                          ? 'Agendar bloco pessoal desta etapa no Google Agenda'
+                                          : `Agendar etapa "${step.title}" no Google Agenda`
+                                      }
+                                      title={
+                                        goalPrivate
+                                          ? 'Agendar como Bloco pessoal · MOVA'
+                                          : 'Agendar etapa no Google Agenda'
+                                      }
+                                      className="min-w-[32px] min-h-[32px] rounded-full flex items-center justify-center text-[#965F61] hover:text-[#383331] hover:bg-[#F2E8E4] transition-colors"
+                                    >
+                                      <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
+                                    </a>
+                                    <button
+                                      type="button"
+                                      onClick={() => downloadIcsFile(itemCalendarPayload)}
+                                      aria-label={
+                                        goalPrivate
+                                          ? 'Baixar arquivo .ics privado desta etapa'
+                                          : `Baixar arquivo .ics da etapa ${step.title}`
+                                      }
+                                      title="Baixar .ics desta etapa"
+                                      className="min-w-[32px] min-h-[32px] rounded-full flex items-center justify-center text-[#80636A] hover:text-[#383331] hover:bg-[#F5EFE9] transition-colors cursor-pointer"
+                                    >
+                                      <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => onDeleteStep(step.id)}
+                                      aria-label={`Excluir etapa ${step.title}`}
+                                      title="Excluir etapa"
+                                      className="min-w-[32px] min-h-[32px] rounded-full flex items-center justify-center text-[#80636A] hover:text-[#965F61] hover:bg-[#F2E8E4] transition-colors cursor-pointer"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                                    </button>
+                                  </div>
+                                </div>
+                              )}
+                            </li>
+                          );
+                        })}
                       </ul>
                     )}
 
@@ -1141,6 +1195,165 @@ export function GoalsPage({
           })}
         </div>
       )}
+
+      {/* Ready-to-Add Goal Suggestions (1 click + Vision Board link) */}
+      <section
+        aria-labelledby="goal-suggestions-heading"
+        className="mova-card p-5 sm:p-6 space-y-4"
+      >
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="space-y-0.5">
+              <p className="text-[11px] font-semibold tracking-[0.16em] uppercase text-[#B98283]">
+                Sugestões prontas · 1 clique
+              </p>
+              <h2
+                id="goal-suggestions-heading"
+                className="font-serif text-[24px] font-medium text-[#383331] leading-snug"
+              >
+                Exemplos prontos por área
+              </h2>
+              <p className="text-xs text-[#80636A]">
+                Ao adicionar, a meta já é vinculada a um cartão polaroid no seu quadro "{primaryBoard.title}".
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowSuggestions((prev) => !prev)}
+              aria-expanded={showSuggestions}
+              className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-[10px] border border-[#E5D8D3] bg-[#FAF6F2] hover:bg-[#F2E8E4] text-xs font-medium text-[#383331] shrink-0 cursor-pointer whitespace-nowrap"
+            >
+              <span>{showSuggestions ? 'Recolher sugestões' : 'Ver sugestões'}</span>
+              {showSuggestions ? (
+                <ChevronUp className="w-4 h-4 text-[#80636A]" aria-hidden="true" />
+              ) : (
+                <ChevronDown className="w-4 h-4 text-[#80636A]" aria-hidden="true" />
+              )}
+            </button>
+          </div>
+
+          {showSuggestions && (
+            <div
+              role="group"
+              aria-label="Áreas com sugestões de metas"
+              className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1"
+            >
+              {SUGGESTION_TABS.map((tab) => {
+                const active = suggestionTab === tab.key;
+                return (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    onClick={() => {
+                      setSuggestionTab(tab.key);
+                      setShowSuggestions(true);
+                    }}
+                    className={`min-h-[36px] px-3.5 rounded-[10px] text-xs transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                      active
+                        ? 'bg-[#383331] text-[#FFFFFF] font-medium'
+                        : 'bg-[#FAF6F2] text-[#80636A] border border-[#E5D8D3] hover:text-[#383331]'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {showSuggestions && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+            {activeSuggestions.map((sug) => {
+              const existingGoal = db.goals.find(
+                (g) => g.title.trim().toLowerCase() === sug.title.trim().toLowerCase(),
+              );
+              const existingLinkedItem = existingGoal?.board_item_id
+                ? db.board_items.find((i) => i.id === existingGoal.board_item_id)
+                : null;
+
+              return (
+                <div
+                  key={sug.id}
+                  className="p-3.5 rounded-[14px] border border-[#ECE2DD] bg-[#FAF7F4]/75 flex items-start gap-3.5"
+                >
+                  <div className="w-16 h-16 rounded-[10px] overflow-hidden bg-[#E8D5D0] shrink-0 border border-[#E5D8D3]">
+                    <SafeImage
+                      src={sug.board_item.image_url}
+                      alt={sug.board_item.title}
+                      fallbackTitle={sug.board_item.title}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <div className="space-y-0.5">
+                      <p className="text-[10px] font-semibold tracking-[0.12em] uppercase text-[#B98283]">
+                        {sug.category} · {sug.steps.length} etapas
+                      </p>
+                      <h3 className="font-serif text-[19px] font-medium text-[#383331] leading-snug">
+                        {sug.title}
+                      </h3>
+                      <p className="text-xs text-[#80636A] leading-relaxed line-clamp-2">
+                        {sug.description}
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                      {existingGoal ? (
+                        <>
+                          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#80636A]">
+                            <Check className="w-3.5 h-3.5 text-[#B98283]" aria-hidden="true" />
+                            Adicionada
+                          </span>
+                          {existingLinkedItem ? (
+                            <button
+                              type="button"
+                              onClick={() => onOpenBoard(existingLinkedItem.id)}
+                              className="inline-flex items-center gap-1 text-[11px] font-medium text-[#965F61] underline underline-offset-4 hover:text-[#383331] cursor-pointer"
+                            >
+                              <Link2 className="w-3 h-3" aria-hidden="true" />
+                              Ver no quadro
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => openEditModal(existingGoal)}
+                              className="inline-flex items-center gap-1 text-[11px] font-medium text-[#965F61] underline underline-offset-4 hover:text-[#383331] cursor-pointer"
+                            >
+                              <Link2 className="w-3 h-3" aria-hidden="true" />
+                              Vincular ao quadro
+                            </button>
+                          )}
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => handleQuickAddSuggestion(sug)}
+                          className="inline-flex items-center gap-1.5 min-h-[34px] px-3 rounded-[10px] bg-[#B98283] hover:bg-[#A56E6F] text-[#FFFFFF] text-xs font-medium transition-colors cursor-pointer"
+                        >
+                          <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Adicionar e vincular</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* Blindagem de foco: Foco do Trimestre */}
+      <QuarterFocusCard
+        focusAreas={user.quarter_focus_areas ?? []}
+        monthlyNoItems={user.monthly_no_items ?? []}
+        onSaveFocusAreas={onSaveFocusAreas}
+        onSaveMonthlyNoItems={onSaveMonthlyNoItems}
+        onOpenCategory={(cat) => handleSelectCategoryFilter(cat)}
+      />
 
       {/* Modal: Criar / Editar Meta */}
       {isModalOpen && (

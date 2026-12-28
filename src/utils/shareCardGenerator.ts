@@ -1,6 +1,13 @@
+import { ENABLE_PREMIUM_PAYWALL } from '../config/appConfig';
 import { getCompletedGoalsCount, getGoalsByCategory, formatDatePtBr } from '../services/storage';
 import { GOAL_CATEGORIES } from '../types/mova';
 import type { BoardItem, Goal, MovaDatabase, VisionBoard } from '../types/mova';
+import {
+  SCRAPBOOK_PAPER_BG,
+  getScrapbookVariant,
+  getScrapbookVariantIndex,
+  traceScrapbookPath,
+} from './scrapbookFrames';
 
 export type ShareMode = 'vision_board' | 'progress' | 'achievement';
 export type ShareFormat = 'stories' | 'feed';
@@ -359,8 +366,8 @@ function drawFooterSignature(
   ctx.lineTo(w - 84, lineY);
   ctx.stroke();
 
-  const showFreeBadge = !isPremium;
-  const showDiscreteSeal = isPremium && sealStyle === 'discrete';
+  const showFreeBadge = ENABLE_PREMIUM_PAYWALL && !isPremium;
+  const showDiscreteSeal = ENABLE_PREMIUM_PAYWALL && isPremium && sealStyle === 'discrete';
 
   if (showFreeBadge) {
     // Discreet free plan watermark badge above footer row
@@ -511,11 +518,22 @@ async function renderVisionBoardTemplate(
       const isLastOdd = cols === 2 && n % 2 === 1 && idx === n - 1;
       const ix = isLastOdd ? stageX + (stageW - cardW) / 2 : stageX + col * (cardW + gapX);
       const iy = offsetY + row * (cardH + gapY);
-      const rot = n === 1 ? 0 : ((idx % 3) - 1) * 1.9;
+      const variantIdx = getScrapbookVariantIndex(item.id || item.title);
+      const cutVariant = getScrapbookVariant(item.id || item.title);
+      const isCutPaper = item.type === 'image' && !item.is_private;
+      const rot = n === 1 ? 0 : cutVariant.tiltDeg;
       const cx = ix + cardW / 2;
       const cy = iy + cardH / 2;
       const lx = -cardW / 2;
       const ly = -cardH / 2;
+
+      const traceShareCardContour = () => {
+        if (isCutPaper) {
+          traceScrapbookPath(ctx, lx, ly, cardW, cardH, variantIdx);
+        } else {
+          drawRoundedRect(ctx, lx, ly, cardW, cardH, 12);
+        }
+      };
 
       ctx.save();
       ctx.translate(cx, cy);
@@ -523,25 +541,33 @@ async function renderVisionBoardTemplate(
 
       // Card shadow & frame
       ctx.save();
-      ctx.shadowColor = 'rgba(56, 51, 49, 0.12)';
-      ctx.shadowBlur = 26;
-      ctx.shadowOffsetY = 10;
-      ctx.fillStyle = item.is_private ? '#F1EAE6' : item.type === 'image' ? '#FFFDF9' : item.card_bg || '#FFFFFF';
-      drawRoundedRect(ctx, lx, ly, cardW, cardH, 12);
+      ctx.shadowColor = isCutPaper ? 'rgba(56, 51, 49, 0.16)' : 'rgba(56, 51, 49, 0.12)';
+      ctx.shadowBlur = isCutPaper ? 22 : 26;
+      ctx.shadowOffsetY = isCutPaper ? 8 : 10;
+      ctx.fillStyle = item.is_private
+        ? '#F1EAE6'
+        : item.type === 'image'
+          ? SCRAPBOOK_PAPER_BG
+          : item.card_bg || '#FFFFFF';
+      traceShareCardContour();
       ctx.fill();
       ctx.restore();
 
-      ctx.strokeStyle = item.is_private ? 'rgba(128, 99, 106, 0.28)' : 'rgba(229, 216, 211, 0.95)';
-      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = item.is_private
+        ? 'rgba(128, 99, 106, 0.28)'
+        : isCutPaper
+          ? 'rgba(218, 206, 200, 0.72)'
+          : 'rgba(229, 216, 211, 0.95)';
+      ctx.lineWidth = isCutPaper ? 1 : 1.5;
       if (item.is_private) {
         ctx.setLineDash([8, 6]);
       }
-      drawRoundedRect(ctx, lx, ly, cardW, cardH, 12);
+      traceShareCardContour();
       ctx.stroke();
       ctx.setLineDash([]);
 
       ctx.save();
-      drawRoundedRect(ctx, lx, ly, cardW, cardH, 12);
+      traceShareCardContour();
       ctx.clip();
 
       if (item.is_private) {
@@ -566,21 +592,26 @@ async function renderVisionBoardTemplate(
         ctx.textAlign = 'left';
       } else if (item.type === 'image') {
         const img = imageMap.get(item.id);
-        const pad = Math.min(18, cardW * 0.042);
+        const pad = Math.min(22, cardW * 0.05);
         const captionH = item.title ? Math.min(68, cardH * 0.24) : pad;
+        const imgW = cardW - pad * 2;
         const imgH = Math.max(40, cardH - pad - captionH);
 
+        ctx.save();
+        traceScrapbookPath(ctx, lx + pad, ly + pad, imgW, imgH, variantIdx, true);
+        ctx.clip();
         if (img) {
-          drawCoverImage(ctx, img, lx + pad, ly + pad, cardW - pad * 2, imgH);
+          drawCoverImage(ctx, img, lx + pad, ly + pad, imgW, imgH);
         } else {
           ctx.fillStyle = '#E8D5D0';
-          ctx.fillRect(lx + pad, ly + pad, cardW - pad * 2, imgH);
+          ctx.fillRect(lx + pad, ly + pad, imgW, imgH);
           ctx.fillStyle = '#80636A';
           ctx.font = 'italic 24px "Cormorant Garamond", Georgia, serif';
           ctx.textAlign = 'center';
           ctx.fillText(item.category, 0, ly + pad + imgH / 2 + 6);
           ctx.textAlign = 'left';
         }
+        ctx.restore();
 
         if (item.title) {
           ctx.fillStyle = '#383331';

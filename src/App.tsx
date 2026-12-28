@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { ENABLE_PREMIUM_PAYWALL } from './config/appConfig';
 import { AppShell } from './components/AppShell';
 import { PaywallModal } from './components/PaywallModal';
 import { ShareModal } from './components/ShareModal';
@@ -6,6 +7,7 @@ import { AuthPage } from './pages/AuthPage';
 import { DiaryPage } from './pages/DiaryPage';
 import { GoalsPage } from './pages/GoalsPage';
 import { HomePage } from './pages/HomePage';
+import { LegalPage, type LegalPageKind } from './pages/LegalPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { ProgressPage } from './pages/ProgressPage';
 import { VisionBoardPage } from './pages/VisionBoardPage';
@@ -21,6 +23,7 @@ import {
   applyBoardTemplate,
   bringBoardItemToFront,
   createVisionBoard,
+  deleteAllUserData,
   deleteBoardItem,
   deleteGoal,
   deleteGoalStep,
@@ -31,8 +34,11 @@ import {
   getPrimaryVisionBoard,
   isPremiumUser,
   loadDatabase,
+  loadSuggestedStepsForGoal,
+  logMicroAction,
   loginDemoUser,
   logoutDemoUser,
+  reorderGoalStep,
   resetDatabase,
   restoreBoardItemsSnapshot,
   saveWeeklyReview,
@@ -50,6 +56,7 @@ import {
   updateBoardItemLayout,
   updateGoal,
   updateGoalNumericProgress,
+  updateGoalStepTitle,
   updateUser,
   updateVisionBoard,
 } from './services/storage';
@@ -70,9 +77,19 @@ function readRouteFromHash(): RouteKey {
   return (VALID_ROUTES.includes(raw as RouteKey) ? raw : 'inicio') as RouteKey;
 }
 
+function readLegalRouteFromHash(): LegalPageKind | null {
+  if (typeof window === 'undefined') return null;
+  const raw = window.location.hash.replace(/^#\/?/, '').toLowerCase();
+  if (raw === 'privacidade' || raw === 'termos') return raw;
+  return null;
+}
+
 export default function App() {
   const [db, setDb] = useState<MovaDatabase>(() => loadDatabase());
   const [activeRoute, setActiveRoute] = useState<RouteKey>(() => readRouteFromHash());
+  const [activeLegalPage, setActiveLegalPage] = useState<LegalPageKind | null>(() =>
+    readLegalRouteFromHash(),
+  );
   const [goalFilterPreset, setGoalFilterPreset] = useState<'Todas' | GoalCategory>('Todas');
   const [focusedBoardItemId, setFocusedBoardItemId] = useState<string | null>(null);
   const [paywallReason, setPaywallReason] = useState<PaywallReason | null>(null);
@@ -83,13 +100,44 @@ export default function App() {
 
   useEffect(() => {
     const onHashChange = () => {
-      setActiveRoute(readRouteFromHash());
+      const legal = readLegalRouteFromHash();
+      setActiveLegalPage(legal);
+      if (!legal) {
+        setActiveRoute(readRouteFromHash());
+      }
     };
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
 
+  const handleOpenLegal = (page: LegalPageKind) => {
+    setActiveLegalPage(page);
+    if (typeof window !== 'undefined') {
+      window.location.hash = `#/${page}`;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  const handleCloseLegal = () => {
+    setActiveLegalPage(null);
+    if (typeof window !== 'undefined') {
+      const targetHash = db.is_authenticated
+        ? activeRoute === 'inicio'
+          ? ''
+          : `#/${activeRoute}`
+        : '';
+      window.location.hash = targetHash;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  const handleRequirePaywall = (reason: PaywallReason) => {
+    if (!ENABLE_PREMIUM_PAYWALL) return;
+    setPaywallReason(reason);
+  };
+
   const handleNavigate = (route: RouteKey) => {
+    setActiveLegalPage(null);
     if (route === 'metas') {
       setGoalFilterPreset('Todas');
     }
@@ -139,8 +187,8 @@ export default function App() {
 
   const handleConvertItemToGoal = (item: BoardItem): boolean => {
     const isPremium = isPremiumUser(activeUser);
-    if (!isPremium && db.goals.length >= FREE_PLAN_LIMITS.maxGoals) {
-      setPaywallReason('goals_limit');
+    if (ENABLE_PREMIUM_PAYWALL && !isPremium && db.goals.length >= FREE_PLAN_LIMITS.maxGoals) {
+      handleRequirePaywall('goals_limit');
       return false;
     }
 
@@ -159,10 +207,22 @@ export default function App() {
     return true;
   };
 
+  if (activeLegalPage) {
+    return (
+      <LegalPage
+        kind={activeLegalPage}
+        isAuthenticated={db.is_authenticated}
+        onBack={handleCloseLegal}
+        onSwitchKind={handleOpenLegal}
+      />
+    );
+  }
+
   if (!db.is_authenticated) {
     return (
       <AuthPage
         defaultEmail={activeUser.email}
+        onOpenLegal={handleOpenLegal}
         onSignUp={(input) => {
           setDb((prev) => signUpDemoUser(prev, input));
           setActiveRoute('inicio');
@@ -206,6 +266,9 @@ export default function App() {
                 }),
               )
             }
+            onLogMicroAction={(category, text) =>
+              setDb((prev) => logMicroAction(prev, { category, text }))
+            }
           />
         )}
 
@@ -244,7 +307,7 @@ export default function App() {
             onConvertItemToGoal={handleConvertItemToGoal}
             onOpenGoals={() => handleNavigate('metas')}
             onOpenShare={() => setShareContext({ mode: 'vision_board' })}
-            onRequirePaywall={(reason) => setPaywallReason(reason)}
+            onRequirePaywall={handleRequirePaywall}
           />
         )}
 
@@ -278,12 +341,21 @@ export default function App() {
             onDeleteGoal={(goalId) => setDb((prev) => deleteGoal(prev, goalId))}
             onAddStep={(goalId, title) => setDb((prev) => addGoalStep(prev, goalId, title))}
             onToggleStep={(stepId) => setDb((prev) => toggleGoalStep(prev, stepId))}
+            onUpdateStepTitle={(stepId, title) =>
+              setDb((prev) => updateGoalStepTitle(prev, stepId, title))
+            }
+            onReorderStep={(goalId, stepId, direction) =>
+              setDb((prev) => reorderGoalStep(prev, goalId, stepId, direction))
+            }
+            onLoadSuggestedSteps={(goalId, steps) =>
+              setDb((prev) => loadSuggestedStepsForGoal(prev, goalId, steps))
+            }
             onDeleteStep={(stepId) => setDb((prev) => deleteGoalStep(prev, stepId))}
             onOpenBoard={handleOpenBoard}
             onShareAchievement={(goalId) =>
               setShareContext({ mode: 'achievement', goalId })
             }
-            onRequirePaywall={(reason) => setPaywallReason(reason)}
+            onRequirePaywall={handleRequirePaywall}
           />
         )}
 
@@ -292,6 +364,9 @@ export default function App() {
             db={db}
             onAddEntry={(input) => setDb((prev) => addJournalEntry(prev, input))}
             onDeleteEntry={(entryId) => setDb((prev) => deleteJournalEntry(prev, entryId))}
+            onLogMicroAction={(category, text) =>
+              setDb((prev) => logMicroAction(prev, { category, text }))
+            }
             onOpenWeeklyReview={() => handleNavigate('evolucao')}
           />
         )}
@@ -315,10 +390,29 @@ export default function App() {
             db={db}
             onUpdateUser={(updates) => setDb((prev) => updateUser(prev, updates))}
             onSetPlan={(plan) => setDb((prev) => setUserPlan(prev, plan))}
-            onOpenPaywall={(reason) => setPaywallReason(reason)}
+            onOpenPaywall={handleRequirePaywall}
             onImportDatabase={(nextDb) => setDb(nextDb)}
-            onLogout={() => setDb((prev) => logoutDemoUser(prev))}
+            onOpenLegal={handleOpenLegal}
+            onLogout={() => {
+              setDb((prev) => logoutDemoUser(prev));
+              setActiveLegalPage(null);
+              if (typeof window !== 'undefined') window.location.hash = '';
+            }}
             onResetAll={() => setDb(resetDatabase())}
+            onDeleteAccountAndData={() => {
+              const cleanDb = deleteAllUserData();
+              setDb(cleanDb);
+              setActiveRoute('inicio');
+              setActiveLegalPage(null);
+              setGoalFilterPreset('Todas');
+              setFocusedBoardItemId(null);
+              setPaywallReason(null);
+              setShareContext(null);
+              if (typeof window !== 'undefined') {
+                window.location.hash = '';
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }
+            }}
           />
         )}
       </AppShell>
@@ -329,16 +423,18 @@ export default function App() {
         initialMode={shareContext?.mode ?? 'vision_board'}
         initialGoalId={shareContext?.goalId ?? null}
         onClose={() => setShareContext(null)}
-        onRequirePaywall={(reason) => setPaywallReason(reason)}
+        onRequirePaywall={handleRequirePaywall}
       />
 
-      <PaywallModal
-        isOpen={paywallReason !== null}
-        reason={paywallReason ?? 'upgrade'}
-        initialCycle={activeUser.billing_cycle}
-        onClose={() => setPaywallReason(null)}
-        onConfirmPremium={handleConfirmPremium}
-      />
+      {ENABLE_PREMIUM_PAYWALL && (
+        <PaywallModal
+          isOpen={paywallReason !== null}
+          reason={paywallReason ?? 'upgrade'}
+          initialCycle={activeUser.billing_cycle}
+          onClose={() => setPaywallReason(null)}
+          onConfirmPremium={handleConfirmPremium}
+        />
+      )}
     </>
   );
 }

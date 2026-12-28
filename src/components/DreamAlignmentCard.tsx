@@ -51,19 +51,19 @@ export function DreamAlignmentCard({
       </div>
 
       <div className="grid grid-cols-2 gap-3">
-        <div className="p-4 rounded-[12px] bg-[#FAF6F2] border border-[#ECE2DD] space-y-1">
+        <div className="p-4 rounded-[12px] bg-[#FAF6F2] border border-[#ECE2DD] space-y-1.5">
           <p className="text-xs text-[#80636A]">Sonhos com meta ativa</p>
-          <p className="font-serif text-[32px] leading-none text-[#383331] tabular-nums">
+          <p className="mova-num text-[30px] font-medium leading-none text-[#383331]">
             {stats.dreamsWithActiveGoal}
-            {total > 0 && <span className="text-sm text-[#80636A] ml-1.5">{activePct}%</span>}
+            {total > 0 && <span className="text-sm font-normal text-[#80636A] ml-1.5">{activePct}%</span>}
           </p>
         </div>
 
-        <div className="p-4 rounded-[12px] bg-[#FAF6F2] border border-[#ECE2DD] space-y-1">
+        <div className="p-4 rounded-[12px] bg-[#FAF6F2] border border-[#ECE2DD] space-y-1.5">
           <p className="text-xs text-[#80636A]">Apenas no quadro</p>
-          <p className="font-serif text-[32px] leading-none text-[#383331] tabular-nums">
+          <p className="mova-num text-[30px] font-medium leading-none text-[#383331]">
             {stats.dreamsOnlyOnBoard}
-            {total > 0 && <span className="text-sm text-[#80636A] ml-1.5">{boardOnlyPct}%</span>}
+            {total > 0 && <span className="text-sm font-normal text-[#80636A] ml-1.5">{boardOnlyPct}%</span>}
           </p>
         </div>
       </div>

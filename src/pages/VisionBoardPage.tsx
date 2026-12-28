@@ -43,7 +43,15 @@ import {
   type CuratedFilterKey,
   type CuratedLibraryItem,
 } from '../data/curatedLibrary';
+import { ENABLE_PREMIUM_PAYWALL } from '../config/appConfig';
 import { CURATED_INSPIRATION_IMAGES } from '../data/inspirationLibrary';
+import {
+  SCRAPBOOK_DROP_SHADOW,
+  SCRAPBOOK_DROP_SHADOW_SELECTED,
+  SCRAPBOOK_PAPER_BG,
+  getScrapbookVariant,
+  toCssClipPath,
+} from '../utils/scrapbookFrames';
 import {
   BOARD_BACKGROUND_SWATCHES,
   CARD_TONE_SWATCHES,
@@ -401,7 +409,11 @@ export function VisionBoardPage({
   };
 
   const handleRequestNewBoard = () => {
-    if (!isPremium && db.vision_boards.length >= FREE_PLAN_LIMITS.maxBoards) {
+    if (
+      ENABLE_PREMIUM_PAYWALL &&
+      !isPremium &&
+      db.vision_boards.length >= FREE_PLAN_LIMITS.maxBoards
+    ) {
       onRequirePaywall('boards_limit');
       return;
     }
@@ -434,15 +446,18 @@ export function VisionBoardPage({
     dropPos?: { x: number; y: number },
   ) => {
     recordHistorySnapshot();
-    const gentleAngle = Math.round((Math.random() - 0.5) * 10);
+    const isCollageBoard =
+      board.template === 'scrapbook' || board.template === 'freeform';
+    const gentleAngle = isCollageBoard
+      ? getScrapbookVariant(libItem.id).tiltDeg
+      : Math.round((Math.random() - 0.5) * 4);
     onAddItem({
       type: libItem.type,
       frame:
         libItem.frame ??
         (libItem.type === 'sticker'
           ? 'sticker'
-          : libItem.type === 'image' &&
-              (board.template === 'scrapbook' || board.template === 'freeform')
+          : libItem.type === 'image' && isCollageBoard
             ? 'polaroid'
             : 'clean'),
       category: libItem.category,
@@ -453,7 +468,7 @@ export function VisionBoardPage({
       ai_prompt: libItem.aiPrompt ?? null,
       is_private: Boolean(libItem.isSensitive),
       aspect: libItem.type === 'image' ? 'landscape' : 'square',
-      card_bg: libItem.card_bg,
+      card_bg: isCollageBoard ? SCRAPBOOK_PAPER_BG : libItem.card_bg,
       rotation: gentleAngle,
       x: dropPos?.x,
       y: dropPos?.y,
@@ -625,24 +640,26 @@ export function VisionBoardPage({
   const handleExportStandard = async () => {
     setExporting(true);
     setSelectedId(null);
+    const useHd = !ENABLE_PREMIUM_PAYWALL || isPremium;
+    const useWatermark = ENABLE_PREMIUM_PAYWALL && !isPremium;
     const ok = await exportVisionBoardToPng(board, items, {
-      highDefinition: isPremium,
-      includeWatermark: !isPremium,
+      highDefinition: useHd,
+      includeWatermark: useWatermark,
       preset: exportPreset,
       hidePrivate: hidePrivateOnExport,
     });
     setExporting(false);
     flashStatus(
       ok
-        ? isPremium
-          ? `${presetLabel(exportPreset)} exportado em HD sem marca d’água.`
+        ? useHd
+          ? `${presetLabel(exportPreset)} exportado em alta resolução.`
           : `${presetLabel(exportPreset)} exportado (com marca d’água do plano Gratuito).`
         : 'Não foi possível exportar o PNG.',
     );
   };
 
   const handleExportHd = async () => {
-    if (!isPremium) {
+    if (ENABLE_PREMIUM_PAYWALL && !isPremium) {
       onRequirePaywall('hd_export');
       return;
     }
@@ -757,7 +774,7 @@ export function VisionBoardPage({
   return (
     <div className="p-6 lg:p-10 animate-mova-in space-y-6">
       {/* Multi-Board Switcher Bar */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1">
+      <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1">
         {db.vision_boards.map((b) => {
           const active = b.id === board.id;
           return (
@@ -783,9 +800,11 @@ export function VisionBoardPage({
         >
           <Plus className="w-3.5 h-3.5 text-[#B98283]" aria-hidden="true" />
           <span>Novo quadro</span>
-          {!isPremium && db.vision_boards.length >= FREE_PLAN_LIMITS.maxBoards && (
-            <Lock className="w-3 h-3 text-[#80636A]" aria-hidden="true" />
-          )}
+          {ENABLE_PREMIUM_PAYWALL &&
+            !isPremium &&
+            db.vision_boards.length >= FREE_PLAN_LIMITS.maxBoards && (
+              <Lock className="w-3 h-3 text-[#80636A]" aria-hidden="true" />
+            )}
         </button>
       </div>
 
@@ -793,8 +812,10 @@ export function VisionBoardPage({
       <header className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div className="space-y-1.5 max-w-xl">
           <p className="text-[11px] font-semibold tracking-[0.18em] text-[#80636A]">
-            {board.mode === 'free' ? 'MODO LIVRE · SEM PRAZO' : `QUADRO GUIADO · ${board.year}`} ·{' '}
-            {isPremium ? 'PLANO PREMIUM' : 'PLANO GRATUITO'}
+            {board.mode === 'free' ? 'MODO LIVRE · SEM PRAZO' : `QUADRO GUIADO · ${board.year}`}
+            {ENABLE_PREMIUM_PAYWALL
+              ? ` · ${isPremium ? 'PLANO PREMIUM' : 'PLANO GRATUITO'}`
+              : ''}
           </p>
 
           {editingHeader ? (
@@ -868,7 +889,7 @@ export function VisionBoardPage({
             <span>Salvar quadro</span>
           </button>
 
-          {!isPremium && (
+          {ENABLE_PREMIUM_PAYWALL && !isPremium && (
             <button
               type="button"
               onClick={handleExportStandard}
@@ -895,7 +916,7 @@ export function VisionBoardPage({
             disabled={exporting}
             className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-[12px] bg-[#B98283] hover:bg-[#A56E6F] disabled:opacity-60 text-[#FFFFFF] text-sm font-medium transition-colors whitespace-nowrap cursor-pointer"
           >
-            {!isPremium ? (
+            {ENABLE_PREMIUM_PAYWALL && !isPremium ? (
               <Lock className="w-3.5 h-3.5" aria-hidden="true" />
             ) : (
               <Download className="w-4 h-4" strokeWidth={1.8} aria-hidden="true" />
@@ -977,7 +998,7 @@ export function VisionBoardPage({
         </div>
 
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pt-3 border-t border-[#ECE2DD]">
-          <div className="flex items-center gap-2 overflow-x-auto pb-0.5" role="group" aria-label="Templates do quadro">
+          <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5" role="group" aria-label="Templates do quadro">
             <span className="text-xs text-[#80636A] whitespace-nowrap mr-1">Estilo:</span>
             {TEMPLATES.map((tpl) => {
               const active = board.template === tpl.key;
@@ -1044,7 +1065,7 @@ export function VisionBoardPage({
 
         {/* Export Format Presets & Privacy Toggle */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-[#ECE2DD]">
-          <div className="flex items-center gap-2 overflow-x-auto pb-0.5" role="group" aria-label="Formato de exportação PNG">
+          <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5" role="group" aria-label="Formato de exportação PNG">
             <span className="text-xs text-[#80636A] whitespace-nowrap mr-1">Exportar PNG:</span>
             {(
               [
@@ -1163,6 +1184,8 @@ export function VisionBoardPage({
                 board.template === 'scrapbook' || board.template === 'freeform';
               const isPolaroid =
                 item.type === 'image' && (item.frame === 'polaroid' || isCollageStyle);
+              const isScrapbookCut = isCollageStyle && item.type === 'image';
+              const cutVariant = getScrapbookVariant(item.id || item.title);
               const isSticker = item.type === 'sticker' || item.frame === 'sticker';
               const isLocked = Boolean(item.locked);
               const isPrivateHidden = Boolean(item.is_private && !revealPrivatePreview);
@@ -1178,32 +1201,45 @@ export function VisionBoardPage({
                     height: `${heightPct}%`,
                     transform: `rotate(${rotationDeg}deg)`,
                     zIndex: isSelected ? 60 : item.z_index || 1,
-                    backgroundColor: isPolaroid ? '#FFFDF9' : item.card_bg || '#FFFFFF',
+                    backgroundColor: isScrapbookCut
+                      ? 'transparent'
+                      : isPolaroid
+                        ? SCRAPBOOK_PAPER_BG
+                        : item.card_bg || '#FFFFFF',
+                    filter: isScrapbookCut
+                      ? isSelected
+                        ? SCRAPBOOK_DROP_SHADOW_SELECTED
+                        : SCRAPBOOK_DROP_SHADOW
+                      : undefined,
                   }}
-                  className={`absolute flex flex-col transition-shadow ${
+                  className={`absolute flex flex-col transition-all ${
                     isLocked ? 'cursor-default' : 'cursor-grab active:cursor-grabbing'
                   } ${
-                    isPolaroid
-                      ? 'rounded-[6px] p-2 sm:p-2.5 pb-0'
-                      : isSticker
-                        ? 'rounded-[16px] border-2 border-[#B98283]/45'
-                        : 'rounded-[14px]'
+                    isScrapbookCut
+                      ? ''
+                      : isPolaroid
+                        ? 'rounded-[6px] p-2 sm:p-2.5 pb-0'
+                        : isSticker
+                          ? 'rounded-[16px] border-2 border-[#B98283]/45'
+                          : 'rounded-[14px]'
                   } ${
-                    isSelected
-                      ? 'ring-2 ring-[#B98283] shadow-[0_18px_36px_-12px_rgba(56,51,49,0.28)]'
-                      : 'shadow-[0_8px_22px_-8px_rgba(56,51,49,0.18)] border border-[#E5D8D3]/90 hover:ring-1 hover:ring-[#B98283]/60'
+                    isScrapbookCut
+                      ? ''
+                      : isSelected
+                        ? 'ring-2 ring-[#B98283] shadow-[0_18px_36px_-12px_rgba(56,51,49,0.28)]'
+                        : 'shadow-[0_8px_22px_-8px_rgba(56,51,49,0.18)] border border-[#E5D8D3]/90 hover:ring-1 hover:ring-[#B98283]/60'
                   }`}
                 >
                   {(isPolaroid || isSticker) && (
                     <span
                       aria-hidden="true"
-                      className="pointer-events-none absolute -top-2 left-1/2 -translate-x-1/2 w-12 h-3.5 rounded-[2px] bg-[#E8D5D0]/80 shadow-xs"
+                      className="pointer-events-none absolute -top-2 left-1/2 -translate-x-1/2 z-30 w-12 h-3.5 rounded-[2px] bg-[#E8D5D0]/85 shadow-xs"
                     />
                   )}
 
                   {/* Lock / Private subtle corner indicators */}
                   {(isLocked || item.is_private) && (
-                    <div className="pointer-events-none absolute top-2 right-2 z-20 flex items-center gap-1">
+                    <div className="pointer-events-none absolute top-2 right-2 z-30 flex items-center gap-1">
                       {item.is_private && (
                         <span
                           title="Conteúdo privado"
@@ -1224,10 +1260,27 @@ export function VisionBoardPage({
                   )}
 
                   {item.type === 'image' && item.image_url ? (
-                    <>
+                    <div
+                      style={
+                        isScrapbookCut
+                          ? {
+                              backgroundColor: SCRAPBOOK_PAPER_BG,
+                              clipPath: toCssClipPath(cutVariant.outerPoints),
+                            }
+                          : undefined
+                      }
+                      className={`w-full h-full flex flex-col ${
+                        isScrapbookCut ? 'p-2 sm:p-2.5 pb-1' : ''
+                      }`}
+                    >
                       <div
+                        style={
+                          isScrapbookCut
+                            ? { clipPath: toCssClipPath(cutVariant.innerPoints) }
+                            : undefined
+                        }
                         className={`relative flex-1 min-h-0 w-full overflow-hidden bg-[#E8D5D0] ${
-                          isPolaroid ? 'rounded-[2px]' : ''
+                          isPolaroid && !isScrapbookCut ? 'rounded-[2px]' : ''
                         }`}
                       >
                         <SafeImage
@@ -1265,7 +1318,7 @@ export function VisionBoardPage({
                           </p>
                         </div>
                       )}
-                    </>
+                    </div>
                   ) : isSticker ? (
                     <div
                       className={`p-3 sm:p-4 flex-1 flex flex-col items-center justify-center text-center overflow-hidden gap-1 ${
@@ -1640,7 +1693,7 @@ export function VisionBoardPage({
           <div
             role="group"
             aria-label="Filtrar biblioteca por categoria"
-            className="flex items-center gap-2 overflow-x-auto pb-1"
+            className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1"
           >
             <button
               type="button"
@@ -1704,9 +1757,10 @@ export function VisionBoardPage({
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-5 gap-y-7 pt-2">
               {filteredLibrary.map((libItem) => {
                 const isFav = favoriteIds.includes(libItem.id);
+                const cutVariant = getScrapbookVariant(libItem.id);
                 return (
                   <div
                     key={libItem.id}
@@ -1715,7 +1769,7 @@ export function VisionBoardPage({
                       e.dataTransfer.setData('application/x-mova-lib-id', libItem.id);
                       e.dataTransfer.effectAllowed = 'copy';
                     }}
-                    className="group relative text-left rounded-[14px] overflow-hidden border border-[#E5D8D3] bg-[#FFFFFF] hover:border-[#B98283] hover:shadow-md transition-all flex flex-col"
+                    className="group relative text-left flex flex-col"
                   >
                     <button
                       type="button"
@@ -1729,10 +1783,10 @@ export function VisionBoardPage({
                           : `Favoritar ${libItem.title}`
                       }
                       aria-pressed={isFav}
-                      className={`absolute top-2.5 right-2.5 z-10 w-8 h-8 rounded-full flex items-center justify-center shadow-xs transition-colors cursor-pointer ${
+                      className={`absolute top-4 right-4 z-20 w-8 h-8 rounded-full flex items-center justify-center shadow-sm transition-colors cursor-pointer ${
                         isFav
                           ? 'bg-[#B98283] text-[#FFFFFF]'
-                          : 'bg-[#FFFFFF]/90 text-[#80636A] hover:text-[#B98283]'
+                          : 'bg-[#FFFFFF]/92 text-[#80636A] hover:text-[#B98283]'
                       }`}
                     >
                       <Heart
@@ -1744,7 +1798,7 @@ export function VisionBoardPage({
                     {libItem.isSensitive && (
                       <span
                         title="Adicionado como privado por padrão"
-                        className="absolute top-2.5 left-2.5 z-10 inline-flex items-center gap-1 px-2 py-1 rounded-[8px] bg-[#383331]/75 text-[#FFFFFF] text-[10px] font-medium"
+                        className="absolute top-4 left-4 z-20 inline-flex items-center gap-1 px-2 py-1 rounded-[8px] bg-[#383331]/78 text-[#FFFFFF] text-[10px] font-medium shadow-xs"
                       >
                         <EyeOff className="w-3 h-3" aria-hidden="true" />
                         Privado
@@ -1754,26 +1808,50 @@ export function VisionBoardPage({
                     <button
                       type="button"
                       onClick={() => handleInsertFromLibrary(libItem)}
-                      className="text-left flex flex-col flex-1 cursor-pointer"
+                      className="text-left flex flex-col flex-1 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#B98283] focus-visible:outline-offset-4 rounded-[12px]"
                     >
-                      <div className="aspect-[4/3] w-full overflow-hidden bg-[#FAF6F2] relative">
-                        <SafeImage
-                          src={libItem.photoUrl}
-                          fallbackUrl={libItem.fallbackUrl}
-                          alt={libItem.title}
-                          fallbackTitle={libItem.title}
-                          className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-                        />
+                      {/* Hand-cut magazine scrapbook paper frame */}
+                      <div className="px-2 pt-2 pb-1.5 w-full">
+                        <div
+                          style={{
+                            transform: `rotate(${cutVariant.tiltDeg}deg)`,
+                            filter: SCRAPBOOK_DROP_SHADOW,
+                          }}
+                          className="relative transition-transform duration-300 ease-out group-hover:rotate-0 group-hover:scale-[1.02]"
+                        >
+                          <div
+                            style={{
+                              backgroundColor: SCRAPBOOK_PAPER_BG,
+                              clipPath: toCssClipPath(cutVariant.outerPoints),
+                            }}
+                            className="p-2 sm:p-2.5"
+                          >
+                            <div
+                              style={{
+                                clipPath: toCssClipPath(cutVariant.innerPoints),
+                              }}
+                              className="aspect-[4/3] w-full overflow-hidden bg-[#E8D5D0] relative"
+                            >
+                              <SafeImage
+                                src={libItem.photoUrl}
+                                fallbackUrl={libItem.fallbackUrl}
+                                alt={libItem.title}
+                                fallbackTitle={libItem.title}
+                                className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.04]"
+                              />
+                            </div>
+                          </div>
+                        </div>
                       </div>
 
-                      <div className="p-4 flex items-start justify-between gap-2.5 w-full flex-1 border-t border-[#ECE2DD]/70">
-                        <div className="min-w-0 space-y-1.5 flex-1">
+                      <div className="px-2 pt-2.5 pb-1 flex items-start justify-between gap-2.5 w-full flex-1">
+                        <div className="min-w-0 space-y-1 flex-1">
                           <p className="text-[10px] text-[#80636A] leading-snug">
                             <span className="font-medium text-[#B98283]">{libItem.filterKey}</span>
                             <span aria-hidden="true"> · </span>
                             <span>{libItem.intentionTag}</span>
                           </p>
-                          <p className="font-serif text-[18px] text-[#383331] leading-[1.2] line-clamp-2 break-words">
+                          <p className="font-serif text-[19px] text-[#383331] leading-[1.18] line-clamp-2 break-words">
                             {libItem.title}
                           </p>
                           <p className="text-[12px] text-[#80636A] leading-[1.4] line-clamp-2">
@@ -1782,7 +1860,7 @@ export function VisionBoardPage({
                         </div>
                         <span
                           aria-hidden="true"
-                          className="w-7 h-7 rounded-full bg-[#F5EFE9] group-hover:bg-[#B98283] text-[#80636A] group-hover:text-[#FFFFFF] flex items-center justify-center transition-colors shrink-0 mt-0.5"
+                          className="w-7 h-7 rounded-full bg-[#F5EFE9] group-hover:bg-[#B98283] text-[#80636A] group-hover:text-[#FFFFFF] flex items-center justify-center transition-colors shrink-0 mt-0.5 border border-[#E5D8D3]/70 group-hover:border-[#B98283]"
                         >
                           <Plus className="w-3.5 h-3.5" />
                         </span>
@@ -2189,7 +2267,7 @@ export function VisionBoardPage({
         <div
           role="toolbar"
           aria-label="Ações rápidas do item selecionado"
-          className="fixed bottom-[76px] lg:bottom-6 left-1/2 -translate-x-1/2 z-40 max-w-[calc(100vw-24px)] bg-[#FFFFFF]/95 backdrop-blur-md border border-[#E5D8D3] rounded-[16px] shadow-[0_14px_38px_-12px_rgba(56,51,49,0.28)] px-2.5 py-2 flex items-center gap-1 overflow-x-auto animate-mova-in"
+          className="no-scrollbar fixed bottom-[76px] lg:bottom-6 left-1/2 -translate-x-1/2 z-40 max-w-[calc(100vw-24px)] bg-[#FFFFFF]/95 backdrop-blur-md border border-[#E5D8D3] rounded-[16px] shadow-[0_14px_38px_-12px_rgba(56,51,49,0.28)] px-2.5 py-2 flex items-center gap-1 overflow-x-auto animate-mova-in"
         >
           <span className="hidden md:inline text-xs font-serif text-[#383331] truncate max-w-[140px] pl-1.5 pr-2 border-r border-[#ECE2DD]">
             {selectedItem.is_private && !revealPrivatePreview ? 'Item privado' : selectedItem.title}

@@ -1,5 +1,16 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import { Download, EyeOff, LogOut, RotateCcw, ShieldCheck, Upload } from 'lucide-react';
+import {
+  Download,
+  EyeOff,
+  FileText,
+  LogOut,
+  RotateCcw,
+  ShieldCheck,
+  Trash2,
+  Upload,
+  X,
+} from 'lucide-react';
+import { APP_META, ENABLE_PREMIUM_PAYWALL } from '../config/appConfig';
 import { getPremiumPricingSummary } from '../components/PaywallModal';
 import {
   exportDatabaseJson,
@@ -21,8 +32,10 @@ interface ProfilePageProps {
   onSetPlan: (plan: PlanTier) => void;
   onOpenPaywall: (reason: PaywallReason) => void;
   onImportDatabase: (nextDb: MovaDatabase) => void;
+  onOpenLegal: (page: 'privacidade' | 'termos') => void;
   onLogout: () => void;
   onResetAll: () => void;
+  onDeleteAccountAndData: () => void;
 }
 
 export function ProfilePage({
@@ -31,8 +44,10 @@ export function ProfilePage({
   onSetPlan,
   onOpenPaywall,
   onImportDatabase,
+  onOpenLegal,
   onLogout,
   onResetAll,
+  onDeleteAccountAndData,
 }: ProfilePageProps) {
   const user = getActiveUser(db);
   const isPremium = isPremiumUser(user);
@@ -48,6 +63,7 @@ export function ProfilePage({
     null,
   );
   const [confirmReset, setConfirmReset] = useState(false);
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
 
   useEffect(() => {
     setName(user.name);
@@ -56,13 +72,22 @@ export function ProfilePage({
     setFocusYear(String(user.focus_year));
   }, [user.name, user.email, user.intention_phrase, user.focus_year]);
 
+  useEffect(() => {
+    if (!isDeleteModalOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setIsDeleteModalOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isDeleteModalOpen]);
+
   const initial = (name.trim()[0] || user.name.trim()[0] || 'M').toUpperCase();
 
   const handleSave = (event: FormEvent) => {
     event.preventDefault();
     const parsedYear = Number(focusYear);
     onUpdateUser({
-      name: name.trim() || 'Marcela',
+      name: name.trim() || 'Visitante',
       email: email.trim(),
       intention_phrase: intention.trim() || 'Um passo de cada vez. Uma vida com intenção.',
       focus_year: Number.isFinite(parsedYear) && parsedYear >= 2024 ? parsedYear : 2027,
@@ -121,7 +146,7 @@ export function ProfilePage({
             Perfil
           </h1>
           <p className="text-[15px] text-[#80636A] leading-relaxed">
-            Personalize seu espaço, alterne o plano no modo protótipo e gerencie seus dados locais.
+            Personalize seu espaço, gerencie sua privacidade e controle seus dados neste dispositivo.
           </p>
         </div>
 
@@ -131,79 +156,74 @@ export function ProfilePage({
           className="inline-flex items-center justify-center gap-2 min-h-[42px] px-4 rounded-[12px] border border-[#E5D8D3] bg-[#FFFFFF] hover:bg-[#FAF6F2] text-sm text-[#80636A] hover:text-[#383331] transition-colors self-start sm:self-auto whitespace-nowrap cursor-pointer"
         >
           <LogOut className="w-4 h-4" strokeWidth={1.7} aria-hidden="true" />
-          <span>Sair da conta</span>
+          <span>Sair</span>
         </button>
       </header>
 
-      {/* Plan Switcher Card */}
-      <section aria-labelledby="plan-switcher-heading" className="mova-card p-6 sm:p-8 space-y-5">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <p
-              id="plan-switcher-heading"
-              className="text-[11px] font-semibold tracking-[0.18em] text-[#B98283]"
-            >
-              PLANO ATUAL (SIMULAÇÃO)
-            </p>
-            <h2 className="font-serif text-[28px] font-medium text-[#383331] leading-tight">
-              {isPremium
-                ? `MOVA Premium (${user.billing_cycle === 'annual' ? `${pricing.annualLabel}/ano · equiv. ${pricing.annualMonthlyLabel}/mês` : `${pricing.monthlyLabel}/mês`})`
-                : 'MOVA Gratuito (R$ 0)'}
-            </h2>
-            <p className="text-sm text-[#80636A]">
-              {isPremium
-                ? 'Vision Boards ilimitados, metas sem limite e exportação PNG em HD sem marca d’água.'
-                : `1 Vision Board, até 5 metas e exportação com marca d’água. Premium por ${pricing.monthlyLabel}/mês ou ${pricing.annualLabel}/ano (-${pricing.annualSavingsPercent}%).`}
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3 shrink-0">
-            <div
-              role="group"
-              aria-label="Seletor de plano demonstração"
-              className="inline-flex items-center p-1 rounded-[12px] bg-[#F5EFE9] border border-[#ECE2DD]"
-            >
-              <button
-                type="button"
-                onClick={() => onSetPlan('free')}
-                className={`min-h-[38px] px-4 rounded-[9px] text-sm transition-colors cursor-pointer ${
-                  !isPremium
-                    ? 'bg-[#FFFFFF] text-[#383331] font-medium shadow-xs'
-                    : 'text-[#80636A] hover:text-[#383331]'
-                }`}
+      {/* Plan Switcher Card (apenas quando ENABLE_PREMIUM_PAYWALL estiver ativo na V1.1+) */}
+      {ENABLE_PREMIUM_PAYWALL && (
+        <section aria-labelledby="plan-switcher-heading" className="mova-card p-6 sm:p-8 space-y-5">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <p
+                id="plan-switcher-heading"
+                className="text-[11px] font-semibold tracking-[0.18em] text-[#B98283]"
               >
-                Free
-              </button>
-              <button
-                type="button"
-                onClick={() => onSetPlan('premium')}
-                className={`min-h-[38px] px-4 rounded-[9px] text-sm transition-colors cursor-pointer ${
-                  isPremium
-                    ? 'bg-[#B98283] text-[#FFFFFF] font-medium shadow-xs'
-                    : 'text-[#80636A] hover:text-[#383331]'
-                }`}
-              >
-                Premium
-              </button>
+                PLANO ATUAL
+              </p>
+              <h2 className="font-serif text-[28px] font-medium text-[#383331] leading-tight">
+                {isPremium
+                  ? `MOVA Premium (${user.billing_cycle === 'annual' ? `${pricing.annualLabel}/ano · equiv. ${pricing.annualMonthlyLabel}/mês` : `${pricing.monthlyLabel}/mês`})`
+                  : 'MOVA Gratuito'}
+              </h2>
+              <p className="text-sm text-[#80636A]">
+                {isPremium
+                  ? 'Vision Boards ilimitados, metas sem limite e exportação PNG em HD sem marca d’água.'
+                  : `1 Vision Board, até 5 metas e exportação com marca d’água. Premium por ${pricing.monthlyLabel}/mês ou ${pricing.annualLabel}/ano (-${pricing.annualSavingsPercent}%).`}
+              </p>
             </div>
 
-            <button
-              type="button"
-              onClick={() => onOpenPaywall('upgrade')}
-              className="min-h-[42px] px-4 rounded-[12px] bg-[#F2E8E4] hover:bg-[#E8D5D0] text-[#383331] text-sm font-medium transition-colors whitespace-nowrap cursor-pointer"
-            >
-              Ver planos
-            </button>
-          </div>
-        </div>
+            <div className="flex flex-wrap items-center gap-3 shrink-0">
+              <div
+                role="group"
+                aria-label="Seletor de plano"
+                className="inline-flex items-center p-1 rounded-[12px] bg-[#F5EFE9] border border-[#ECE2DD]"
+              >
+                <button
+                  type="button"
+                  onClick={() => onSetPlan('free')}
+                  className={`min-h-[38px] px-4 rounded-[9px] text-sm transition-colors cursor-pointer ${
+                    !isPremium
+                      ? 'bg-[#FFFFFF] text-[#383331] font-medium shadow-xs'
+                      : 'text-[#80636A] hover:text-[#383331]'
+                  }`}
+                >
+                  Free
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onSetPlan('premium')}
+                  className={`min-h-[38px] px-4 rounded-[9px] text-sm transition-colors cursor-pointer ${
+                    isPremium
+                      ? 'bg-[#B98283] text-[#FFFFFF] font-medium shadow-xs'
+                      : 'text-[#80636A] hover:text-[#383331]'
+                  }`}
+                >
+                  Premium
+                </button>
+              </div>
 
-        <p className="flex items-start gap-2 text-xs text-[#80636A] pt-4 border-t border-[#ECE2DD] leading-relaxed">
-          <ShieldCheck className="w-4 h-4 shrink-0 text-[#B98283] mt-0.5" aria-hidden="true" />
-          <span>
-            Aviso de protótipo e LGPD: este seletor Free/Premium existe apenas para demonstração. Nenhum dado pessoal ou financeiro é compartilhado com terceiros, e você pode exportar ou apagar tudo deste navegador quando desejar.
-          </span>
-        </p>
-      </section>
+              <button
+                type="button"
+                onClick={() => onOpenPaywall('upgrade')}
+                className="min-h-[42px] px-4 rounded-[12px] bg-[#F2E8E4] hover:bg-[#E8D5D0] text-[#383331] text-sm font-medium transition-colors whitespace-nowrap cursor-pointer"
+              >
+                Ver planos
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Dedicated LGPD Privacy & Quick Visual Masking Card */}
       <section aria-labelledby="privacy-lgpd-heading" className="mova-card p-6 sm:p-8 space-y-5">
@@ -219,7 +239,7 @@ export function ProfilePage({
               Seus dados ficam só com você
             </h2>
             <p className="text-sm text-[#80636A] leading-relaxed">
-              O MOVA guarda quadros, metas, fotos enviadas e páginas do diário exclusivamente neste navegador — sem envio a servidores externos, sem anúncios e sem rastreamento. Você pode exportar uma cópia ou apagar tudo quando quiser.
+              Na versão {APP_META.version}, o MOVA guarda quadros, metas, fotos escolhidas e páginas do diário exclusivamente no seu dispositivo — sem coleta de dados de cartão, sem anúncios e sem compartilhamento para publicidade.
             </p>
           </div>
         </div>
@@ -272,10 +292,10 @@ export function ProfilePage({
             </span>
             <div>
               <h2 className="font-serif text-[26px] font-medium text-[#383331] leading-tight">
-                {user.name}
+                {user.name || 'Seu espaço'}
               </h2>
               <p className="text-xs text-[#80636A]">
-                {user.email || 'Conta local'} · Ciclo {user.focus_year}
+                {user.email || 'Perfil local no dispositivo'} · Ciclo {user.focus_year}
               </p>
             </div>
           </div>
@@ -283,13 +303,14 @@ export function ProfilePage({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <label htmlFor="profile-name" className="text-xs font-medium text-[#80636A]">
-                Nome
+                Nome ou apelido
               </label>
               <input
                 id="profile-name"
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
+                placeholder="Como prefere ser chamada"
                 className="w-full min-h-[44px] rounded-[12px] border border-[#E5D8D3] bg-[#FFFFFF] px-3.5 text-sm text-[#383331]"
               />
             </div>
@@ -312,7 +333,7 @@ export function ProfilePage({
 
           <div className="space-y-1.5">
             <label htmlFor="profile-email" className="text-xs font-medium text-[#80636A]">
-              E-mail (demo local)
+              E-mail (opcional)
             </label>
             <input
               id="profile-email"
@@ -352,10 +373,10 @@ export function ProfilePage({
         <section className="mova-card p-6 sm:p-7 space-y-5">
           <div className="space-y-1.5">
             <h2 className="font-serif text-[24px] font-medium text-[#383331]">
-              Seus dados locais
+              Seus dados neste dispositivo
             </h2>
             <p className="text-sm text-[#80636A] leading-relaxed">
-              Tudo fica salvo localmente neste navegador: quadros, metas, etapas e páginas do diário.
+              Faça backup antes de desinstalar o app ou trocar de aparelho.
             </p>
           </div>
 
@@ -423,7 +444,7 @@ export function ProfilePage({
             {confirmReset ? (
               <div className="p-4 rounded-[12px] bg-[#FAF6F2] border border-[#E5D8D3] space-y-3">
                 <p className="text-xs text-[#383331] leading-relaxed">
-                  Deseja restaurar os dados iniciais do MOVA? Esta ação substitui seus registros atuais neste navegador.
+                  Deseja restaurar os exemplos iniciais do MOVA? Esta ação substitui seus registros atuais neste dispositivo.
                 </p>
                 <div className="flex items-center gap-2">
                   <button
@@ -458,6 +479,132 @@ export function ProfilePage({
           </div>
         </section>
       </div>
+
+      {/* Legal & Account Deletion Section */}
+      <section aria-labelledby="legal-heading" className="mova-card p-6 sm:p-8 space-y-5">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <p
+              id="legal-heading"
+              className="text-[11px] font-semibold tracking-[0.18em] text-[#80636A]"
+            >
+              DOCUMENTOS E TRANSPARÊNCIA · V{APP_META.version}
+            </p>
+            <h2 className="font-serif text-[24px] font-medium text-[#383331]">
+              Política de Privacidade e Termos de Uso
+            </h2>
+            <p className="text-sm text-[#80636A] leading-relaxed">
+              Atualizado em {APP_META.legalUpdatedAt} · Em conformidade com a LGPD (Lei nº 13.709/2018).
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <a
+              href="#/privacidade"
+              onClick={(e) => {
+                e.preventDefault();
+                onOpenLegal('privacidade');
+              }}
+              className="inline-flex items-center gap-2 min-h-[42px] px-4 rounded-[12px] border border-[#E5D8D3] bg-[#FFFFFF] hover:bg-[#FAF6F2] text-sm text-[#383331] font-medium transition-colors whitespace-nowrap"
+            >
+              <ShieldCheck className="w-4 h-4 text-[#B98283]" strokeWidth={1.7} aria-hidden="true" />
+              <span>Política de Privacidade</span>
+            </a>
+            <a
+              href="#/termos"
+              onClick={(e) => {
+                e.preventDefault();
+                onOpenLegal('termos');
+              }}
+              className="inline-flex items-center gap-2 min-h-[42px] px-4 rounded-[12px] border border-[#E5D8D3] bg-[#FFFFFF] hover:bg-[#FAF6F2] text-sm text-[#383331] font-medium transition-colors whitespace-nowrap"
+            >
+              <FileText className="w-4 h-4 text-[#80636A]" strokeWidth={1.7} aria-hidden="true" />
+              <span>Termos de Uso</span>
+            </a>
+          </div>
+        </div>
+
+        <div className="pt-5 border-t border-[#ECE2DD] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-0.5 max-w-xl">
+            <p className="text-sm font-medium text-[#383331]">
+              Exclusão definitiva de conta e dados
+            </p>
+            <p className="text-xs text-[#80636A] leading-relaxed">
+              Apaga imediatamente todos os seus quadros, fotos enviadas, metas, etapas, revisões semanais, registros do diário e preferências salvas neste dispositivo.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setIsDeleteModalOpen(true)}
+            className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 rounded-[12px] border border-[#965F61]/55 bg-[#FBF3F3] hover:bg-[#F5E3E3] text-[#965F61] text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <Trash2 className="w-4 h-4" strokeWidth={1.7} aria-hidden="true" />
+            <span>Excluir minha conta e todos os dados</span>
+          </button>
+        </div>
+      </section>
+
+      {/* Confirmation Modal: Delete Account & All Data */}
+      {isDeleteModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-account-modal-title"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#383331]/45 backdrop-blur-xs p-0 sm:p-4"
+        >
+          <div className="bg-[#FFFFFF] w-full sm:max-w-md rounded-t-[24px] sm:rounded-[20px] p-6 sm:p-7 space-y-5 shadow-xl animate-mova-in">
+            <div className="flex items-start justify-between gap-3">
+              <div className="space-y-1">
+                <p className="text-[11px] font-semibold tracking-[0.16em] uppercase text-[#965F61]">
+                  Ação irreversível
+                </p>
+                <h2
+                  id="delete-account-modal-title"
+                  className="font-serif text-[26px] font-medium leading-tight text-[#383331]"
+                >
+                  Excluir minha conta e todos os dados?
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsDeleteModalOpen(false)}
+                aria-label="Fechar confirmação"
+                className="min-w-[40px] min-h-[40px] rounded-full flex items-center justify-center text-[#80636A] hover:bg-[#F5EFE9] shrink-0 cursor-pointer"
+              >
+                <X className="w-5 h-5" aria-hidden="true" />
+              </button>
+            </div>
+
+            <p className="text-sm text-[#80636A] leading-relaxed">
+              Todos os seus Vision Boards, imagens enviadas, metas, etapas, revisões semanais, páginas do diário e preferências salvas neste dispositivo serão apagados permanentemente e você voltará para a tela inicial.
+            </p>
+
+            <p className="text-xs text-[#80636A] leading-relaxed p-3 rounded-[10px] bg-[#FAF6F2] border border-[#ECE2DD]">
+              Recomendamos exportar uma cópia JSON antes de confirmar, caso deseje guardar seus registros.
+            </p>
+
+            <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => setIsDeleteModalOpen(false)}
+                className="min-h-[44px] px-5 rounded-[12px] border border-[#E5D8D3] bg-[#FFFFFF] hover:bg-[#FAF6F2] text-sm font-medium text-[#383331] cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsDeleteModalOpen(false);
+                  onDeleteAccountAndData();
+                }}
+                className="min-h-[44px] px-5 rounded-[12px] bg-[#965F61] hover:bg-[#7F4D4F] text-sm font-medium text-[#FFFFFF] cursor-pointer"
+              >
+                Sim, apagar tudo
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

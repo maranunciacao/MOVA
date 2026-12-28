@@ -9,6 +9,7 @@ import {
   ShieldCheck,
   X,
 } from 'lucide-react';
+import { ENABLE_PREMIUM_PAYWALL } from '../config/appConfig';
 import { getPremiumPricingSummary } from './PaywallModal';
 import {
   getActiveUser,
@@ -527,80 +528,92 @@ export function ShareModal({
               />
             </div>
 
-            {/* Freemium Seal & HD Controls */}
-            <div className="pt-4 border-t border-[#ECE2DD] space-y-3">
-              <div className="flex items-baseline justify-between gap-2">
-                <p className="text-xs font-medium text-[#80636A]">
-                  Selo e qualidade da exportação
-                </p>
-                <span className="text-[11px] text-[#80636A] tabular-nums">
-                  {isPremium
-                    ? 'Plano Premium'
-                    : `Gratuito · R$ 0`}
-                </span>
-              </div>
+            {/* Export Quality Controls */}
+            {ENABLE_PREMIUM_PAYWALL ? (
+              <div className="pt-4 border-t border-[#ECE2DD] space-y-3">
+                <div className="flex items-baseline justify-between gap-2">
+                  <p className="text-xs font-medium text-[#80636A]">
+                    Selo e qualidade da exportação
+                  </p>
+                  <span className="text-[11px] text-[#80636A] tabular-nums">
+                    {isPremium ? 'Plano Premium' : 'Gratuito · R$ 0'}
+                  </span>
+                </div>
 
-              {isPremium ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <div
-                    role="group"
-                    aria-label="Estilo do selo MOVA"
-                    className="flex items-center p-1 rounded-[12px] bg-[#F5EFE9]"
-                  >
+                {isPremium ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div
+                      role="group"
+                      aria-label="Estilo do selo MOVA"
+                      className="flex items-center p-1 rounded-[12px] bg-[#F5EFE9]"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setSealStyle('minimal')}
+                        className={`flex-1 min-h-[38px] px-2.5 rounded-[9px] text-xs transition-colors whitespace-nowrap cursor-pointer ${
+                          sealStyle === 'minimal'
+                            ? 'bg-[#FFFFFF] text-[#383331] font-medium shadow-xs'
+                            : 'text-[#80636A] hover:text-[#383331]'
+                        }`}
+                      >
+                        Selo minimalista
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSealStyle('discrete')}
+                        className={`flex-1 min-h-[38px] px-2.5 rounded-[9px] text-xs transition-colors whitespace-nowrap cursor-pointer ${
+                          sealStyle === 'discrete'
+                            ? 'bg-[#FFFFFF] text-[#383331] font-medium shadow-xs'
+                            : 'text-[#80636A] hover:text-[#383331]'
+                        }`}
+                      >
+                        Selo discreto
+                      </button>
+                    </div>
+
                     <button
                       type="button"
-                      onClick={() => setSealStyle('minimal')}
-                      className={`flex-1 min-h-[38px] px-2.5 rounded-[9px] text-xs transition-colors whitespace-nowrap cursor-pointer ${
-                        sealStyle === 'minimal'
-                          ? 'bg-[#FFFFFF] text-[#383331] font-medium shadow-xs'
-                          : 'text-[#80636A] hover:text-[#383331]'
+                      aria-pressed={highDefinition}
+                      onClick={() => setHighDefinition((prev) => !prev)}
+                      className={`min-h-[46px] px-4 rounded-[12px] border text-xs font-medium transition-colors flex items-center justify-between gap-2 cursor-pointer ${
+                        highDefinition
+                          ? 'bg-[#F5EAE7] border-[#B98283] text-[#383331]'
+                          : 'bg-[#FFFFFF] border-[#E5D8D3] text-[#80636A] hover:text-[#383331]'
                       }`}
                     >
-                      Selo minimalista
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setSealStyle('discrete')}
-                      className={`flex-1 min-h-[38px] px-2.5 rounded-[9px] text-xs transition-colors whitespace-nowrap cursor-pointer ${
-                        sealStyle === 'discrete'
-                          ? 'bg-[#FFFFFF] text-[#383331] font-medium shadow-xs'
-                          : 'text-[#80636A] hover:text-[#383331]'
-                      }`}
-                    >
-                      Selo discreto
+                      <span>Exportação HD (1,5×)</span>
+                      <span>{highDefinition ? 'Ativa' : 'Padrão'}</span>
                     </button>
                   </div>
-
-                  <button
-                    type="button"
-                    aria-pressed={highDefinition}
-                    onClick={() => setHighDefinition((prev) => !prev)}
-                    className={`min-h-[46px] px-4 rounded-[12px] border text-xs font-medium transition-colors flex items-center justify-between gap-2 cursor-pointer ${
-                      highDefinition
-                        ? 'bg-[#F5EAE7] border-[#B98283] text-[#383331]'
-                        : 'bg-[#FFFFFF] border-[#E5D8D3] text-[#80636A] hover:text-[#383331]'
-                    }`}
-                  >
-                    <span>Exportação HD (1,5×)</span>
-                    <span>{highDefinition ? 'Ativa' : 'Padrão'}</span>
-                  </button>
-                </div>
-              ) : (
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-1">
-                  <p className="text-xs text-[#80636A] leading-relaxed">
-                    O plano Gratuito inclui o selo discreto <span className="font-medium text-[#383331]">mova.</span> na imagem. No Premium ({pricing.monthlyLabel}/mês ou {pricing.annualLabel}/ano), você alterna para selo minimalista e exportação HD.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => onRequirePaywall('hd_export')}
-                    className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-4 rounded-[12px] border border-[#B98283] text-[#965F61] hover:bg-[#F5EAE7] text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer"
-                  >
-                    <Lock className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Liberar HD</span>
-                  </button>
-                </div>
-              )}
-            </div>
+                ) : (
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-1">
+                    <p className="text-xs text-[#80636A] leading-relaxed">
+                      O plano Gratuito inclui o selo discreto{' '}
+                      <span className="font-medium text-[#383331]">mova.</span> na imagem. No
+                      Premium ({pricing.monthlyLabel}/mês ou {pricing.annualLabel}/ano), você
+                      alterna para selo minimalista e exportação HD.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => onRequirePaywall('hd_export')}
+                      className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-4 rounded-[12px] border border-[#B98283] text-[#965F61] hover:bg-[#F5EAE7] text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+                    >
+                      <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Liberar HD</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="pt-4 border-t border-[#ECE2DD] flex items-center justify-between gap-3">
+                <p className="text-xs text-[#80636A]">
+                  Exportação PNG limpa em alta resolução, sem marca d’água.
+                </p>
+                <span className="text-xs font-medium text-[#383331] tabular-nums whitespace-nowrap">
+                  {exportWidth} × {exportHeight} px
+                </span>
+              </div>
+            )}
 
             {/* Ready Caption */}
             <div className="pt-4 border-t border-[#ECE2DD] space-y-2">

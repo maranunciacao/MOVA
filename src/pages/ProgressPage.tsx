@@ -41,6 +41,7 @@ interface MonthlyActivity {
   label: string;
   goalsCompleted: number;
   stepsCompleted: number;
+  microActionsCompleted: number;
   diaryEntries: number;
   total: number;
 }
@@ -59,10 +60,13 @@ export function ProgressPage({
   const [selectedYear, setSelectedYear] = useState<number>(currentYear);
   const [activeMonth, setActiveMonth] = useState<number>(currentMonth);
 
+  const microActionLogs = db.micro_action_logs ?? [];
   const totalGoals = db.goals.length;
   const completedGoals = getCompletedGoalsCount(db);
   const totalSteps = db.goal_steps.length;
-  const completedSteps = db.goal_steps.filter((s) => s.is_completed).length;
+  const completedGoalSteps = db.goal_steps.filter((s) => s.is_completed).length;
+  const completedMicroActions = microActionLogs.length;
+  const completedSteps = completedGoalSteps + completedMicroActions;
   const boardItems = db.board_items.length;
   const journalEntries = db.journal_entries.length;
 
@@ -70,7 +74,7 @@ export function ProgressPage({
     totalGoals > 0
       ? Math.round(
           ((completedGoals / totalGoals) * 0.5 +
-            (totalSteps > 0 ? completedSteps / totalSteps : 0) * 0.5) *
+            (totalSteps > 0 ? completedGoalSteps / totalSteps : 0) * 0.5) *
             100,
         )
       : 0;
@@ -89,6 +93,12 @@ export function ProgressPage({
       return d.getFullYear() === selectedYear && d.getMonth() === monthIndex;
     }).length;
 
+    const microActionsCompleted = microActionLogs.filter((m) => {
+      const dateStr = m.completed_date || m.created_at;
+      const d = new Date(`${dateStr.slice(0, 10)}T12:00:00`);
+      return d.getFullYear() === selectedYear && d.getMonth() === monthIndex;
+    }).length;
+
     const diaryEntries = db.journal_entries.filter((entry) => {
       const dateStr = entry.entry_date || entry.created_at;
       const d = new Date(`${dateStr.slice(0, 10)}T12:00:00`);
@@ -100,8 +110,9 @@ export function ProgressPage({
       label,
       goalsCompleted,
       stepsCompleted,
+      microActionsCompleted,
       diaryEntries,
-      total: goalsCompleted * 2 + stepsCompleted + diaryEntries,
+      total: goalsCompleted * 2 + stepsCompleted + microActionsCompleted + diaryEntries,
     };
   });
 
@@ -151,32 +162,40 @@ export function ProgressPage({
 
       {/* Primary KPI Strip */}
       <section aria-label="Resumo geral" className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="mova-card p-5 space-y-1.5">
+        <div className="mova-card p-5 space-y-2">
           <p className="text-xs text-[#80636A]">Metas concluídas</p>
-          <p className="font-serif text-[38px] leading-none text-[#383331] tabular-nums">
+          <p className="mova-num text-[34px] font-medium leading-none text-[#383331]">
             {completedGoals}
-            <span className="text-lg text-[#80636A]">/{totalGoals}</span>
+            <span className="text-base font-normal text-[#80636A]">/{totalGoals}</span>
           </p>
         </div>
 
-        <div className="mova-card p-5 space-y-1.5">
+        <div className="mova-card p-5 space-y-2">
           <p className="text-xs text-[#80636A]">Passos realizados</p>
-          <p className="font-serif text-[38px] leading-none text-[#383331] tabular-nums">
+          <p className="mova-num text-[34px] font-medium leading-none text-[#383331]">
             {completedSteps}
-            <span className="text-lg text-[#80636A]">/{totalSteps}</span>
+            {completedMicroActions === 0 && (
+              <span className="text-base font-normal text-[#80636A]">/{totalSteps}</span>
+            )}
           </p>
+          {completedMicroActions > 0 && (
+            <p className="text-[11px] text-[#80636A] mova-num">
+              {completedGoalSteps}/{totalSteps} de metas · {completedMicroActions}{' '}
+              {completedMicroActions === 1 ? 'micro-ação' : 'micro-ações'}
+            </p>
+          )}
         </div>
 
-        <div className="mova-card p-5 space-y-1.5">
+        <div className="mova-card p-5 space-y-2">
           <p className="text-xs text-[#80636A]">Páginas no diário</p>
-          <p className="font-serif text-[38px] leading-none text-[#383331] tabular-nums">
+          <p className="mova-num text-[34px] font-medium leading-none text-[#383331]">
             {journalEntries}
           </p>
         </div>
 
-        <div className="mova-card p-5 space-y-1.5">
+        <div className="mova-card p-5 space-y-2">
           <p className="text-xs text-[#80636A]">Itens no quadro</p>
-          <p className="font-serif text-[38px] leading-none text-[#383331] tabular-nums">
+          <p className="mova-num text-[34px] font-medium leading-none text-[#383331]">
             {boardItems}
           </p>
         </div>
@@ -274,12 +293,17 @@ export function ProgressPage({
           <p className="font-serif text-[22px] text-[#383331]">
             {selectedMonthInfo.label} de {selectedYear}
           </p>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs sm:text-sm text-[#80636A] tabular-nums">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs sm:text-sm text-[#80636A] mova-num">
             <span>{formatCompletedGoalsLabel(selectedMonthInfo.goalsCompleted)}</span>
             <span aria-hidden="true">·</span>
             <span>
-              {selectedMonthInfo.stepsCompleted}{' '}
-              {selectedMonthInfo.stepsCompleted === 1 ? 'passo feito' : 'passos feitos'}
+              {selectedMonthInfo.stepsCompleted + selectedMonthInfo.microActionsCompleted}{' '}
+              {selectedMonthInfo.stepsCompleted + selectedMonthInfo.microActionsCompleted === 1
+                ? 'passo feito'
+                : 'passos feitos'}
+              {selectedMonthInfo.microActionsCompleted > 0
+                ? ` (${selectedMonthInfo.microActionsCompleted} micro)`
+                : ''}
             </span>
             <span aria-hidden="true">·</span>
             <span>

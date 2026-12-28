@@ -72,12 +72,21 @@ export interface GoalCalendarPayload {
   filename: string;
 }
 
+export interface BuildCalendarOptions {
+  customDateIso?: string;
+  stepTitle?: string;
+}
+
 export function buildGoalCalendarPayload(
   goal: Goal,
   boardItems: BoardItem[],
   kind: CalendarEventKind,
-  customDateIso?: string,
+  customDateIsoOrOptions?: string | BuildCalendarOptions,
 ): GoalCalendarPayload {
+  const options: BuildCalendarOptions =
+    typeof customDateIsoOrOptions === 'string'
+      ? { customDateIso: customDateIsoOrOptions }
+      : (customDateIsoOrOptions ?? {});
   const isPrivate = isGoalPrivate(goal, boardItems);
   const reminderOffsets =
     Array.isArray(goal.reminder_offsets) && goal.reminder_offsets.length > 0
@@ -85,7 +94,7 @@ export function buildGoalCalendarPayload(
       : [7, 1, 0];
 
   if (kind === 'next_step') {
-    const base = customDateIso ? parseIsoDateLocal(customDateIso) : null;
+    const base = options.customDateIso ? parseIsoDateLocal(options.customDateIso) : null;
     const start = base ?? new Date();
     if (!base) {
       start.setDate(start.getDate() + 1);
@@ -93,7 +102,8 @@ export function buildGoalCalendarPayload(
     start.setHours(9, 0, 0, 0);
     const end = new Date(start.getTime() + 15 * 60 * 1000);
 
-    const stepText = goal.next_15min_step?.trim();
+    const specificStep = options.stepTitle?.trim();
+    const stepText = specificStep || goal.next_15min_step?.trim();
     const title = isPrivate
       ? PRIVATE_NEXT_STEP_LABEL
       : stepText
@@ -107,7 +117,11 @@ export function buildGoalCalendarPayload(
         ]
       : [
           `Meta: ${goal.title} (${goal.category})`,
-          stepText ? `Próximo passo de 15 min: ${stepText}` : '',
+          specificStep
+            ? `Etapa agendada: ${specificStep}`
+            : stepText
+              ? `Próximo passo de 15 min: ${stepText}`
+              : '',
           goal.completion_criteria?.trim()
             ? `Critério de conclusão: ${goal.completion_criteria.trim()}`
             : '',
@@ -125,7 +139,9 @@ export function buildGoalCalendarPayload(
       reminderOffsets: [0],
       filename: isPrivate
         ? 'mova-bloco-pessoal.ics'
-        : `mova-15min-${slugifyFilename(goal.title) || 'meta'}.ics`,
+        : specificStep
+          ? `mova-etapa-${slugifyFilename(specificStep) || slugifyFilename(goal.title) || 'meta'}.ics`
+          : `mova-15min-${slugifyFilename(goal.title) || 'meta'}.ics`,
     };
   }
 

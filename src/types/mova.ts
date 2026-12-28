@@ -165,6 +165,15 @@ export interface WeeklyReview {
   updated_at: string;
 }
 
+export interface MicroActionLog {
+  id: string;
+  user_id: string;
+  category: GoalCategory;
+  text: string;
+  completed_date: string;
+  created_at: string;
+}
+
 export interface MovaDatabase {
   schema_version: number;
   active_user_id: string | null;
@@ -178,4 +187,5 @@ export interface MovaDatabase {
   goal_steps: GoalStep[];
   journal_entries: JournalEntry[];
   weekly_reviews?: WeeklyReview[];
+  micro_action_logs?: MicroActionLog[];
 }

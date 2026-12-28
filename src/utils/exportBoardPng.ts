@@ -1,4 +1,9 @@
 import type { BoardExportPreset, BoardItem, VisionBoard } from '../types/mova';
+import {
+  SCRAPBOOK_PAPER_BG,
+  getScrapbookVariantIndex,
+  traceScrapbookPath,
+} from './scrapbookFrames';
 
 function drawRoundedRect(
   ctx: CanvasRenderingContext2D,
@@ -319,40 +324,53 @@ export async function exportVisionBoardToPng(
       const lx = -iw / 2;
       const ly = -ih / 2;
 
+      const isCollageStyle =
+        board.template === 'scrapbook' || board.template === 'freeform';
       const isPolaroid =
-        item.type === 'image' &&
-        (item.frame === 'polaroid' ||
-          board.template === 'scrapbook' ||
-          board.template === 'freeform');
+        item.type === 'image' && (item.frame === 'polaroid' || isCollageStyle);
+      const isScrapbookCut = isCollageStyle && item.type === 'image';
+      const variantIdx = getScrapbookVariantIndex(item.id || item.title);
       const isSticker = item.type === 'sticker' || item.frame === 'sticker';
       const isBlurredPrivate = Boolean(item.is_private && hidePrivate);
+
+      const traceCardContour = () => {
+        if (isScrapbookCut) {
+          traceScrapbookPath(ctx, lx, ly, iw, ih, variantIdx);
+        } else {
+          drawRoundedRect(ctx, lx, ly, iw, ih, isSticker ? 16 : isPolaroid ? 8 : 18);
+        }
+      };
 
       ctx.save();
       ctx.translate(cx, cy);
       ctx.rotate(rotationRad);
 
       ctx.save();
-      ctx.shadowColor = 'rgba(56, 51, 49, 0.13)';
-      ctx.shadowBlur = isPolaroid ? 28 : 20;
-      ctx.shadowOffsetY = isPolaroid ? 10 : 6;
+      ctx.shadowColor = isScrapbookCut
+        ? 'rgba(56, 51, 49, 0.16)'
+        : 'rgba(56, 51, 49, 0.13)';
+      ctx.shadowBlur = isScrapbookCut ? 22 : isPolaroid ? 28 : 20;
+      ctx.shadowOffsetY = isScrapbookCut ? 8 : isPolaroid ? 10 : 6;
       ctx.fillStyle = isBlurredPrivate
         ? '#F3ECE9'
         : isPolaroid
-          ? '#FFFDF9'
+          ? SCRAPBOOK_PAPER_BG
           : item.card_bg || '#FFFFFF';
-      drawRoundedRect(ctx, lx, ly, iw, ih, isSticker ? 16 : isPolaroid ? 8 : 18);
+      traceCardContour();
       ctx.fill();
       ctx.restore();
 
       ctx.strokeStyle = isSticker
         ? 'rgba(185, 130, 131, 0.45)'
-        : 'rgba(229, 216, 211, 0.9)';
-      ctx.lineWidth = isSticker ? 2 : 1.5;
-      drawRoundedRect(ctx, lx, ly, iw, ih, isSticker ? 16 : isPolaroid ? 8 : 18);
+        : isScrapbookCut
+          ? 'rgba(218, 206, 200, 0.7)'
+          : 'rgba(229, 216, 211, 0.9)';
+      ctx.lineWidth = isSticker ? 2 : isScrapbookCut ? 1 : 1.5;
+      traceCardContour();
       ctx.stroke();
 
       ctx.save();
-      drawRoundedRect(ctx, lx, ly, iw, ih, isSticker ? 16 : isPolaroid ? 8 : 18);
+      traceCardContour();
       ctx.clip();
 
       if (isBlurredPrivate) {
@@ -375,7 +393,7 @@ export async function exportVisionBoardToPng(
         ctx.textAlign = 'left';
       } else if (item.type === 'image') {
         const img = imageMap.get(item.id);
-        const sidePad = isPolaroid ? Math.min(18, iw * 0.045) : 0;
+        const sidePad = isPolaroid ? Math.min(22, iw * 0.05) : 0;
         const topPad = isPolaroid ? sidePad : 0;
         const captionH = item.title
           ? Math.min(isPolaroid ? 78 : 64, ih * 0.25)
@@ -387,6 +405,11 @@ export async function exportVisionBoardToPng(
         const imgW = iw - sidePad * 2;
         const imgH = ih - topPad - captionH;
 
+        ctx.save();
+        if (isScrapbookCut) {
+          traceScrapbookPath(ctx, imgX, imgY, imgW, imgH, variantIdx, true);
+          ctx.clip();
+        }
         if (img) {
           drawCoverImage(ctx, img, imgX, imgY, imgW, imgH);
         } else {
@@ -398,9 +421,10 @@ export async function exportVisionBoardToPng(
           ctx.fillText(item.title || 'Imagem', 0, imgY + imgH / 2);
           ctx.textAlign = 'left';
         }
+        ctx.restore();
 
         if (item.title && captionH > 0) {
-          ctx.fillStyle = isPolaroid ? '#FFFDF9' : item.card_bg || '#FFFFFF';
+          ctx.fillStyle = isPolaroid ? SCRAPBOOK_PAPER_BG : item.card_bg || '#FFFFFF';
           ctx.fillRect(lx, imgY + imgH, iw, captionH);
           ctx.fillStyle = '#383331';
           ctx.font = `${isPolaroid ? 'italic ' : ''}500 22px "Cormorant Garamond", Georgia, serif`;

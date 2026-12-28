@@ -21,6 +21,28 @@ export const CURATED_INSPIRATION_IMAGES = {
   amorFamilia: '/src/assets/images/inspo_amor_familia_1798401681008.jpg',
   autocuidadoSpa: '/src/assets/images/inspo_autocuidado_1798401679001.jpg',
   morarForaVaranda: '/src/assets/images/inspo_morar_fora_1798401679009.jpg',
+  carroPlanejado: '/src/assets/images/mova_fin_carro_1798459468905.jpg',
+  carroChaves: '/src/assets/images/mova_fin_carro_chaves_1798461464345.jpg',
+  economiaDinheiro: '/src/assets/images/mova_economia_dinheiro_1798462737770.jpg',
+  reformaCasa: '/src/assets/images/mova_reforma_casa_1798462736954.jpg',
+  finPlanejamento: '/src/assets/images/photo_finance_planning_1798404383562.jpg',
+  finInvest: '/src/assets/images/mova_fin_invest_chart_clean_1798406116972.jpg',
+  finSerasa: '/src/assets/images/mova_fin_clean_1798404995069.jpg',
+  casEntregaChaves: '/src/assets/images/mova_cas_entrega_chaves_clean_1798406359877.jpg',
+  estEspec: '/src/assets/images/photo_career_specialization_1798404372191.jpg',
+  estCert: '/src/assets/images/mova_est_cert_1798405007828.jpg',
+  estLivros: '/src/assets/images/mova_est_livros_1798406226122.jpg',
+  estConcurso: '/src/assets/images/mova_est_exam_1798405009901.jpg',
+  carCargo: '/src/assets/images/mova_car_new_role_1798404994601.jpg',
+  carPromocao: '/src/assets/images/photo_career_leadership_1798404371742.jpg',
+  carHomeOffice: '/src/assets/images/mova_home_office_1798461751930.jpg',
+  viaTrem: '/src/assets/images/photo_scenic_train_1798404371085.jpg',
+  viaAviao: '/src/assets/images/photo_airplane_window_1798404370092.jpg',
+  amoDialogo: '/src/assets/images/mova_amo_bridge_1798405025250.jpg',
+  sauFitness: '/src/assets/images/mova_sau_fitness_1798405009649.jpg',
+  sauConsulta: '/src/assets/images/mova_sau_consulta_1798406547643.jpg',
+  extPassaporte: '/src/assets/images/photo_abroad_passport_1798404386351.jpg',
+  extVisto: '/src/assets/images/mova_ext_visa_1798405025562.jpg',
 } as const;
 
 export const INSPIRATION_LIBRARY: InspirationLibraryItem[] = [
@@ -251,6 +273,8 @@ export interface GoalSuggestionTemplate {
   category: GoalCategory;
   title: string;
   description: string;
+  completion_criteria?: string;
+  next_15min_step?: string;
   priority: 'low' | 'medium' | 'high';
   steps: string[];
   board_item: {
@@ -277,7 +301,7 @@ export const FINANCIAL_GOAL_SUGGESTIONS: GoalSuggestionTemplate[] = [
     board_item: {
       title: 'Reserva de emergência',
       content: 'Segurança e tranquilidade para imprevistos.',
-      image_url: CURATED_INSPIRATION_IMAGES.financasPaz,
+      image_url: CURATED_INSPIRATION_IMAGES.finPlanejamento,
       card_bg: '#FFFFFF',
     },
   },
@@ -296,7 +320,7 @@ export const FINANCIAL_GOAL_SUGGESTIONS: GoalSuggestionTemplate[] = [
     board_item: {
       title: 'Primeiros investimentos',
       content: 'Tesouro Selic, CDB diário, fundos e ETFs.',
-      image_url: CURATED_INSPIRATION_IMAGES.financasPaz,
+      image_url: CURATED_INSPIRATION_IMAGES.finInvest,
       card_bg: '#FAF6F2',
     },
   },
@@ -315,7 +339,7 @@ export const FINANCIAL_GOAL_SUGGESTIONS: GoalSuggestionTemplate[] = [
     board_item: {
       title: 'Orçamento em paz',
       content: 'Contas organizadas e mente tranquila todo mês.',
-      image_url: CURATED_INSPIRATION_IMAGES.manhaCalma,
+      image_url: CURATED_INSPIRATION_IMAGES.finSerasa,
       card_bg: '#FFFFFF',
     },
   },
@@ -334,8 +358,52 @@ export const FINANCIAL_GOAL_SUGGESTIONS: GoalSuggestionTemplate[] = [
     board_item: {
       title: 'Fundo dos meus sonhos',
       content: 'Cada aporte aproxima minha viagem ou casa própria.',
-      image_url: CURATED_INSPIRATION_IMAGES.casaPropria,
+      image_url: CURATED_INSPIRATION_IMAGES.casEntregaChaves,
       card_bg: '#FFFFFF',
+    },
+  },
+  {
+    id: 'sug_fin_carro',
+    category: 'Finanças',
+    title: 'Automóvel',
+    description:
+      'Escolher o carro ideal para o uso real, comparar à vista vs. financiamento/consórcio, calcular IPVA/seguro/manutenção no orçamento, checar vistoria cautelar e fechar transferência.',
+    priority: 'high',
+    steps: [
+      'Definir orçamento e entrada',
+      'Comparar modelos e custos fixos',
+      'Fazer vistoria cautelar',
+      'Negociar contrato e transferir no Detran',
+      'Contratar seguro',
+    ],
+    board_item: {
+      title: 'Meu próximo carro',
+      content: 'Escolha consciente, custos claros e autonomia no meu ritmo.',
+      image_url: CURATED_INSPIRATION_IMAGES.carroPlanejado,
+      card_bg: '#FFFFFF',
+    },
+  },
+  {
+    id: 'sug_fin_compra_automovel',
+    category: 'Finanças',
+    title: 'Compra de automóvel',
+    description: 'Planejar entrada, custos fixos e escolha segura do meu carro.',
+    completion_criteria:
+      'Carro escolhido, vistoriado, pago/financiado dentro do orçamento e transferido para o meu nome.',
+    next_15min_step:
+      'Definir valor máximo de entrada e teto de parcela mensal sem comprometer a reserva.',
+    priority: 'high',
+    steps: [
+      'Definir orçamento total (entrada, parcelas, seguro, IPVA e manutenção)',
+      'Comparar modelos, consumo e simular à vista vs. financiamento/consórcio',
+      'Fazer test-drive e contratar vistoria cautelar antes de fechar',
+      'Assinar contrato, concluir transferência no Detran (ATPV-e) e ativar seguro',
+    ],
+    board_item: {
+      title: 'Conquista do carro',
+      content: 'Chaves na mão, orçamento leve e autonomia.',
+      image_url: CURATED_INSPIRATION_IMAGES.carroChaves,
+      card_bg: '#FAF7F4',
     },
   },
 ];
@@ -356,7 +424,7 @@ export const STUDY_GOAL_SUGGESTIONS: GoalSuggestionTemplate[] = [
     board_item: {
       title: 'Pós, MBA ou certificação',
       content: 'Aprofundando meu conhecimento com propósito.',
-      image_url: CURATED_INSPIRATION_IMAGES.carreiraMesa,
+      image_url: CURATED_INSPIRATION_IMAGES.estEspec,
       card_bg: '#FFFFFF',
     },
   },
@@ -375,7 +443,7 @@ export const STUDY_GOAL_SUGGESTIONS: GoalSuggestionTemplate[] = [
     board_item: {
       title: 'Fluência em novo idioma',
       content: 'Mais liberdade para aprender, trabalhar e viajar.',
-      image_url: CURATED_INSPIRATION_IMAGES.morarForaVaranda,
+      image_url: CURATED_INSPIRATION_IMAGES.estCert,
       card_bg: '#FFFFFF',
     },
   },
@@ -394,7 +462,7 @@ export const STUDY_GOAL_SUGGESTIONS: GoalSuggestionTemplate[] = [
     board_item: {
       title: '30 min de estudo diário',
       content: 'Constância tranquila transforma minha jornada.',
-      image_url: CURATED_INSPIRATION_IMAGES.estudosMesa,
+      image_url: CURATED_INSPIRATION_IMAGES.estLivros,
       card_bg: '#FFFFFF',
     },
   },
@@ -413,7 +481,7 @@ export const STUDY_GOAL_SUGGESTIONS: GoalSuggestionTemplate[] = [
     board_item: {
       title: 'Foco na aprovação',
       content: 'Um ciclo por vez, com disciplina e gentileza.',
-      image_url: CURATED_INSPIRATION_IMAGES.estudosMesa,
+      image_url: CURATED_INSPIRATION_IMAGES.estConcurso,
       card_bg: '#FAF6F2',
     },
   },
@@ -435,7 +503,7 @@ export const CAREER_GOAL_SUGGESTIONS: GoalSuggestionTemplate[] = [
     board_item: {
       title: 'Nova fase profissional',
       content: 'Coragem e planejamento para uma nova direção.',
-      image_url: CURATED_INSPIRATION_IMAGES.carreiraMesa,
+      image_url: CURATED_INSPIRATION_IMAGES.carCargo,
       card_bg: '#FFFFFF',
     },
   },
@@ -454,7 +522,7 @@ export const CAREER_GOAL_SUGGESTIONS: GoalSuggestionTemplate[] = [
     board_item: {
       title: 'Crescimento e liderança',
       content: 'Evoluindo com presença, clareza e propósito.',
-      image_url: CURATED_INSPIRATION_IMAGES.carreiraMesa,
+      image_url: CURATED_INSPIRATION_IMAGES.carPromocao,
       card_bg: '#FAF6F2',
     },
   },
@@ -473,7 +541,7 @@ export const CAREER_GOAL_SUGGESTIONS: GoalSuggestionTemplate[] = [
     board_item: {
       title: 'Meu projeto autoral',
       content: 'Dando vida ao trabalho que me dá orgulho.',
-      image_url: CURATED_INSPIRATION_IMAGES.estudosMesa,
+      image_url: CURATED_INSPIRATION_IMAGES.carHomeOffice,
       card_bg: '#FFFFFF',
     },
   },
@@ -495,7 +563,7 @@ export const HOME_GOAL_SUGGESTIONS: GoalSuggestionTemplate[] = [
     board_item: {
       title: 'Chaves na mão',
       content: 'Um passo mais perto do meu próprio lar.',
-      image_url: CURATED_INSPIRATION_IMAGES.casaPropria,
+      image_url: CURATED_INSPIRATION_IMAGES.economiaDinheiro,
       card_bg: '#FFFFFF',
     },
   },
@@ -514,7 +582,7 @@ export const HOME_GOAL_SUGGESTIONS: GoalSuggestionTemplate[] = [
     board_item: {
       title: 'Casa com a minha cara',
       content: 'Aconchego, luz natural e escolhas com intenção.',
-      image_url: CURATED_INSPIRATION_IMAGES.casaPropria,
+      image_url: CURATED_INSPIRATION_IMAGES.reformaCasa,
       card_bg: '#FAF6F2',
     },
   },
@@ -536,7 +604,7 @@ export const TRAVEL_GOAL_SUGGESTIONS: GoalSuggestionTemplate[] = [
     board_item: {
       title: 'Viagem pelo Brasil',
       content: 'Pausa necessária para respirar novos ares.',
-      image_url: CURATED_INSPIRATION_IMAGES.viagensCosta,
+      image_url: CURATED_INSPIRATION_IMAGES.viaTrem,
       card_bg: '#FFFFFF',
     },
   },
@@ -555,7 +623,7 @@ export const TRAVEL_GOAL_SUGGESTIONS: GoalSuggestionTemplate[] = [
     board_item: {
       title: 'Próximo carimbo',
       content: 'Novos horizontes construídos mês a mês.',
-      image_url: CURATED_INSPIRATION_IMAGES.morarForaVaranda,
+      image_url: CURATED_INSPIRATION_IMAGES.viaAviao,
       card_bg: '#FFFFFF',
     },
   },
@@ -577,7 +645,7 @@ export const FAMILY_GOAL_SUGGESTIONS: GoalSuggestionTemplate[] = [
     board_item: {
       title: 'Rituais de afeto',
       content: 'Presença inteira nos momentos que importam.',
-      image_url: CURATED_INSPIRATION_IMAGES.amorFamilia,
+      image_url: CURATED_INSPIRATION_IMAGES.amoDialogo,
       card_bg: '#FFFFFF',
     },
   },
@@ -618,7 +686,7 @@ export const HEALTH_GOAL_SUGGESTIONS: GoalSuggestionTemplate[] = [
     board_item: {
       title: 'Corpo em equilíbrio',
       content: 'Sono sereno, movimento gentil e mais vitalidade.',
-      image_url: CURATED_INSPIRATION_IMAGES.autocuidadoSpa,
+      image_url: CURATED_INSPIRATION_IMAGES.sauFitness,
       card_bg: '#FFFFFF',
     },
   },
@@ -637,7 +705,7 @@ export const HEALTH_GOAL_SUGGESTIONS: GoalSuggestionTemplate[] = [
     board_item: {
       title: 'Cuidado preventivo',
       content: 'Estar bem por inteiro é minha prioridade.',
-      image_url: CURATED_INSPIRATION_IMAGES.manhaCalma,
+      image_url: CURATED_INSPIRATION_IMAGES.sauConsulta,
       card_bg: '#FFFFFF',
     },
   },
@@ -659,7 +727,7 @@ export const ABROAD_GOAL_SUGGESTIONS: GoalSuggestionTemplate[] = [
     board_item: {
       title: 'Vida em outro país',
       content: 'Planejamento financeiro para voar com segurança.',
-      image_url: CURATED_INSPIRATION_IMAGES.morarForaVaranda,
+      image_url: CURATED_INSPIRATION_IMAGES.extPassaporte,
       card_bg: '#FFFFFF',
     },
   },
@@ -678,7 +746,7 @@ export const ABROAD_GOAL_SUGGESTIONS: GoalSuggestionTemplate[] = [
     board_item: {
       title: 'Nova cidade, novo lar',
       content: 'Coragem, organização e abertura para o novo.',
-      image_url: CURATED_INSPIRATION_IMAGES.morarForaVaranda,
+      image_url: CURATED_INSPIRATION_IMAGES.extVisto,
       card_bg: '#FAF6F2',
     },
   },
@@ -705,6 +773,58 @@ export const ALL_GOAL_SUGGESTIONS: GoalSuggestionTemplate[] = [
   ...HEALTH_GOAL_SUGGESTIONS,
   ...ABROAD_GOAL_SUGGESTIONS,
 ];
+
+export const CAR_PURCHASE_ROADMAP = {
+  label: 'Roteiro: Compra de automóvel',
+  steps: [
+    'Definir orçamento total (entrada, parcelas, seguro, IPVA e manutenção)',
+    'Comparar modelos, consumo e simular à vista vs. financiamento/consórcio',
+    'Fazer test-drive e contratar vistoria cautelar antes de fechar',
+    'Assinar contrato, concluir transferência no Detran (ATPV-e) e ativar seguro',
+  ],
+};
+
+function normalizeForMatch(value: string): string {
+  return value
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim();
+}
+
+export function getSuggestedRoadmapForGoal(
+  goalTitle: string,
+  category: GoalCategory,
+): { label: string; steps: string[] } {
+  const normalizedTitle = normalizeForMatch(goalTitle);
+  if (/\b(carro|automovel|veiculo|auto|suv|sedan|hatch)\b/.test(normalizedTitle)) {
+    return CAR_PURCHASE_ROADMAP;
+  }
+
+  const categorySuggestions = GOAL_SUGGESTIONS_BY_CATEGORY[category] ?? [];
+  const exactMatch = categorySuggestions.find(
+    (s) => normalizeForMatch(s.title) === normalizedTitle,
+  );
+  if (exactMatch) {
+    return { label: `Roteiro: ${exactMatch.title}`, steps: exactMatch.steps };
+  }
+
+  const partialMatch = ALL_GOAL_SUGGESTIONS.find((s) => {
+    const sugNorm = normalizeForMatch(s.title);
+    const words = normalizedTitle.split(/\s+/).filter((w) => w.length >= 4);
+    return words.some((w) => sugNorm.includes(w));
+  });
+  if (partialMatch) {
+    return { label: `Roteiro: ${partialMatch.title}`, steps: partialMatch.steps };
+  }
+
+  const fallback = categorySuggestions[0];
+  if (fallback) {
+    return { label: `Roteiro de ${category}`, steps: fallback.steps };
+  }
+
+  return CAR_PURCHASE_ROADMAP;
+}
 
 export function pickSurpriseItems(
   pool: InspirationLibraryItem[],

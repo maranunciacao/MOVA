@@ -1,11 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import { RefreshCw, Trash2 } from 'lucide-react';
-import {
-  MICRO_ACTIONS_BY_CATEGORY,
-  QUICK_CHECKIN_OPTIONS,
-  pickAffirmationForCheckIn,
-  type QuickCheckInOption,
-} from '../data/wellness';
+import { ArrowRight, Check, RefreshCw, Shuffle, Trash2 } from 'lucide-react';
+import { getAffirmationForMood, pickMicroAction } from '../data/wellness';
 import { formatDatePtBr, type CreateJournalEntryInput } from '../services/storage';
 import { GOAL_CATEGORIES } from '../types/mova';
 import type { GoalCategory, JournalMood, MovaDatabase } from '../types/mova';
@@ -14,6 +9,7 @@ interface DiaryPageProps {
   db: MovaDatabase;
   onAddEntry: (input: CreateJournalEntryInput) => void;
   onDeleteEntry: (entryId: string) => void;
+  onLogMicroAction: (category: GoalCategory, text: string) => void;
   onOpenWeeklyReview?: () => void;
 }
 
@@ -47,41 +43,67 @@ export function DiaryPage({
   db,
   onAddEntry,
   onDeleteEntry,
+  onLogMicroAction,
   onOpenWeeklyReview,
 }: DiaryPageProps) {
-  const [affirmationIdx, setAffirmationIdx] = useState(() => new Date().getDate() % DAILY_AFFIRMATIONS.length);
+  const [affirmationIdx, setAffirmationIdx] = useState(
+    () => new Date().getDate() % DAILY_AFFIRMATIONS.length,
+  );
   const [affirmationDraft, setAffirmationDraft] = useState(DAILY_AFFIRMATIONS[affirmationIdx]);
+  const [affirmationSeed, setAffirmationSeed] = useState(0);
+  const [activeMoodLabel, setActiveMoodLabel] = useState<string | null>(null);
 
   const [mood, setMood] = useState<JournalMood>('calma');
-  const [quickCheckInKey, setQuickCheckInKey] = useState<QuickCheckInOption['key'] | null>(null);
-  const [checkInSeed, setCheckInSeed] = useState(0);
   const [microArea, setMicroArea] = useState<GoalCategory>('Saúde e autocuidado');
+  const [microSeed, setMicroSeed] = useState(0);
+  const [completedMicroKey, setCompletedMicroKey] = useState<string | null>(null);
+  const [microFeedback, setMicroFeedback] = useState('');
+
   const [title, setTitle] = useState('');
   const [gratitude, setGratitude] = useState('');
   const [content, setContent] = useState('');
   const [filterMood, setFilterMood] = useState<'todas' | JournalMood>('todas');
   const [feedback, setFeedback] = useState('');
 
-  const handleQuickCheckIn = (option: QuickCheckInOption) => {
-    const nextSeed = quickCheckInKey === option.key ? checkInSeed + 1 : 0;
-    const pulled = pickAffirmationForCheckIn(option.key, nextSeed);
-    setQuickCheckInKey(option.key);
-    setCheckInSeed(nextSeed);
-    setMood(option.mood);
-    setAffirmationDraft(pulled);
-    setFeedback(`Afirmação sugerida para quem está se sentindo ${option.label.toLowerCase()}.`);
-    window.setTimeout(() => {
-      setFeedback((curr) =>
-        curr.startsWith('Afirmação sugerida') ? '' : curr,
-      );
-    }, 3500);
+  const activeMicroAction = pickMicroAction(microArea, microSeed);
+  const currentMicroKey = `${microArea}::${microSeed}`;
+  const isCurrentMicroDone = completedMicroKey === currentMicroKey;
+
+  const handleSelectMood = (option: { key: JournalMood; label: string }) => {
+    const nextSeed = mood === option.key ? affirmationSeed + 1 : 0;
+    const suggested = getAffirmationForMood(option.key, nextSeed);
+    setMood(option.key);
+    setAffirmationSeed(nextSeed);
+    setActiveMoodLabel(option.label);
+    setAffirmationDraft(suggested);
   };
 
   const handleRotateAffirmation = () => {
+    if (activeMoodLabel) {
+      const nextSeed = affirmationSeed + 1;
+      setAffirmationSeed(nextSeed);
+      setAffirmationDraft(getAffirmationForMood(mood, nextSeed));
+      return;
+    }
     const nextIdx = (affirmationIdx + 1) % DAILY_AFFIRMATIONS.length;
     setAffirmationIdx(nextIdx);
-    setQuickCheckInKey(null);
     setAffirmationDraft(DAILY_AFFIRMATIONS[nextIdx]);
+  };
+
+  const handleCompleteMicroAction = () => {
+    onLogMicroAction(microArea, activeMicroAction);
+    setCompletedMicroKey(currentMicroKey);
+    const msg = 'Passo registrado no seu progresso ♡';
+    setMicroFeedback(msg);
+    window.setTimeout(() => {
+      setMicroFeedback((curr) => (curr === msg ? '' : curr));
+    }, 4500);
+  };
+
+  const handleShuffleMicroAction = () => {
+    setMicroSeed((prev) => prev + 1);
+    setCompletedMicroKey(null);
+    setMicroFeedback('');
   };
 
   const handleInsertPrompt = (prompt: string) => {
@@ -117,31 +139,44 @@ export function DiaryPage({
 
   return (
     <div className="p-6 lg:p-10 animate-mova-in space-y-8">
-      <header className="space-y-2 max-w-2xl">
-        <p className="text-[11px] font-semibold tracking-[0.18em] text-[#80636A]">
-          DIÁRIO PESSOAL
-        </p>
-        <h1 className="font-serif text-[34px] sm:text-[40px] font-medium leading-[1.1] text-[#383331]">
-          Afirmações, gratidão e calma
-        </h1>
-        <p className="text-[15px] text-[#80636A] leading-relaxed">
-          Reserve alguns minutos para cultivar afirmações diárias, reconhecer motivos de gratidão e registrar reflexões rápidas.
-        </p>
+      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div className="space-y-2 max-w-2xl">
+          <p className="text-[11px] font-semibold tracking-[0.18em] text-[#80636A]">
+            DIÁRIO PESSOAL
+          </p>
+          <h1 className="font-serif text-[34px] sm:text-[40px] font-medium leading-[1.1] text-[#383331]">
+            Afirmações, gratidão e calma
+          </h1>
+          <p className="text-[15px] text-[#80636A] leading-relaxed">
+            Reserve alguns minutos para cultivar afirmações diárias, reconhecer motivos de gratidão e registrar reflexões rápidas.
+          </p>
+        </div>
+
+        {onOpenWeeklyReview && (
+          <button
+            type="button"
+            onClick={onOpenWeeklyReview}
+            className="inline-flex items-center gap-1.5 min-h-[38px] px-4 rounded-[10px] bg-[#F2E8E4] hover:bg-[#E8D5D0] text-[#383331] text-xs font-medium transition-colors whitespace-nowrap shrink-0 self-start sm:self-end cursor-pointer"
+          >
+            <span>Fazer revisão semanal</span>
+            <ArrowRight className="w-3.5 h-3.5 text-[#965F61]" aria-hidden="true" />
+          </button>
+        )}
       </header>
 
-      {/* Check-in rápido de 1 toque + Afirmação do dia destaque */}
-      <section aria-labelledby="daily-affirmation-heading" className="mova-card p-6 sm:p-8 space-y-5">
+      {/* Clean Afirmação diária card (no duplicate check-in selector) */}
+      <section aria-labelledby="daily-affirmation-heading" className="mova-card p-6 sm:p-8">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-2 max-w-2xl">
             <p
               id="daily-affirmation-heading"
               className="text-[11px] font-semibold tracking-[0.18em] text-[#B98283]"
             >
-              {quickCheckInKey
-                ? `CHECK-IN · ${quickCheckInKey.toUpperCase()}`
+              {activeMoodLabel
+                ? `AFIRMAÇÃO · ${activeMoodLabel.toUpperCase()}`
                 : 'AFIRMAÇÃO DIÁRIA'}
             </p>
-            <p className="font-serif italic text-[24px] sm:text-[28px] text-[#383331] leading-snug">
+            <p className="font-serif italic text-[24px] sm:text-[28px] text-[#383331] leading-snug transition-all duration-300">
               “{affirmationDraft || DAILY_AFFIRMATIONS[affirmationIdx]}”
             </p>
           </div>
@@ -154,72 +189,42 @@ export function DiaryPage({
             <span>Outra afirmação</span>
           </button>
         </div>
-
-        <div className="pt-4 border-t border-[#ECE2DD] space-y-3">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <span className="text-xs font-medium text-[#80636A]">
-              Check-in emocional de 1 toque:
-            </span>
-            <div role="group" aria-label="Check-in emocional rápido" className="flex flex-wrap gap-2">
-              {QUICK_CHECKIN_OPTIONS.map((option) => {
-                const active = quickCheckInKey === option.key;
-                return (
-                  <button
-                    key={option.key}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => handleQuickCheckIn(option)}
-                    className={`min-h-[38px] px-4 rounded-[12px] text-xs sm:text-sm border transition-colors cursor-pointer ${
-                      active
-                        ? 'bg-[#B98283] border-[#B98283] text-[#FFFFFF] font-medium'
-                        : 'bg-[#FAF6F2] border-[#E5D8D3] text-[#383331] hover:bg-[#F2E8E4]'
-                    }`}
-                  >
-                    {option.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
       </section>
 
-      {/* Micro-ação sugerida por área */}
-      <section aria-label="Micro-ação sugerida por área" className="mova-card p-5 sm:p-6 space-y-3">
+      {/* Micro-ação sugerida por área com botão "Fiz isso hoje" */}
+      <section aria-label="Micro-ação sugerida por área" className="mova-card p-5 sm:p-6 space-y-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-[11px] font-semibold tracking-[0.16em] text-[#B98283]">
             MICRO-AÇÃO SUGERIDA · {microArea.toUpperCase()}
           </p>
           <button
             type="button"
-            onClick={() => {
-              const suggestion = MICRO_ACTIONS_BY_CATEGORY[microArea];
-              setContent((prev) =>
-                prev.trim()
-                  ? `${prev.trim()}\n\nMicro-ação (${microArea}): ${suggestion}`
-                  : `Micro-ação (${microArea}): ${suggestion}`,
-              );
-              setFeedback('Micro-ação adicionada à sua reflexão.');
-              window.setTimeout(() => setFeedback(''), 2800);
-            }}
-            className="text-xs font-medium text-[#965F61] underline underline-offset-4 hover:text-[#383331] cursor-pointer whitespace-nowrap"
+            onClick={handleShuffleMicroAction}
+            aria-label="Sortear outra micro-ação"
+            title="Sortear outra micro-ação"
+            className="inline-flex items-center gap-1 min-h-[32px] px-2.5 rounded-[10px] border border-[#E5D8D3] bg-[#FAF6F2] hover:bg-[#F2E8E4] text-[11px] text-[#80636A] hover:text-[#383331] cursor-pointer whitespace-nowrap"
           >
-            Usar na reflexão
+            <Shuffle className="w-3 h-3" aria-hidden="true" />
+            <span>Sortear outra</span>
           </button>
         </div>
 
         <p className="text-sm text-[#383331] leading-relaxed">
-          {MICRO_ACTIONS_BY_CATEGORY[microArea]}
+          {activeMicroAction}
         </p>
 
-        <div className="flex items-center gap-1.5 overflow-x-auto pt-1 pb-0.5">
+        <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pt-0.5 pb-0.5">
           {GOAL_CATEGORIES.map((cat) => {
             const active = microArea === cat;
             return (
               <button
                 key={cat}
                 type="button"
-                onClick={() => setMicroArea(cat)}
+                onClick={() => {
+                  setMicroArea(cat);
+                  setMicroSeed(0);
+                  setMicroFeedback('');
+                }}
                 className={`min-h-[34px] px-3 rounded-[10px] text-xs whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                   active
                     ? 'bg-[#383331] text-[#FFFFFF] font-medium'
@@ -231,34 +236,56 @@ export function DiaryPage({
             );
           })}
         </div>
-      </section>
 
-      {onOpenWeeklyReview && (
-        <div className="mova-card p-5 flex flex-wrap items-center justify-between gap-3 bg-[#FAF6F2]/80">
-          <div className="space-y-0.5">
-            <p className="text-[11px] font-semibold tracking-[0.16em] uppercase text-[#B98283]">
-              Revisão semanal · 3 perguntas
-            </p>
-            <p className="text-sm text-[#383331]">
-              Reserve 3 minutos para refletir sobre o que fez por você, o que desviou seu foco e o próximo passo.
-            </p>
+        <div className="pt-2 border-t border-[#ECE2DD] flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={handleCompleteMicroAction}
+              disabled={isCurrentMicroDone}
+              className={`inline-flex items-center gap-1.5 min-h-[36px] px-3.5 rounded-[10px] text-xs font-medium transition-colors whitespace-nowrap ${
+                isCurrentMicroDone
+                  ? 'bg-[#F2E8E4] text-[#965F61] cursor-default'
+                  : 'bg-[#B98283] hover:bg-[#A56E6F] text-[#FFFFFF] cursor-pointer'
+              }`}
+            >
+              <Check className="w-3.5 h-3.5" strokeWidth={2.2} aria-hidden="true" />
+              <span>{isCurrentMicroDone ? 'Feito hoje' : 'Fiz isso hoje'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setContent((prev) =>
+                  prev.trim()
+                    ? `${prev.trim()}\n\nMicro-ação (${microArea}): ${activeMicroAction}`
+                    : `Micro-ação (${microArea}): ${activeMicroAction}`,
+                );
+                setFeedback('Micro-ação adicionada à sua reflexão.');
+                window.setTimeout(() => setFeedback(''), 2800);
+              }}
+              className="text-xs font-medium text-[#965F61] underline underline-offset-4 hover:text-[#383331] cursor-pointer whitespace-nowrap"
+            >
+              Usar na reflexão
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={onOpenWeeklyReview}
-            className="min-h-[38px] px-4 rounded-[10px] bg-[#E8D5D0] hover:bg-[#DFC5C1] text-[#383331] text-xs font-medium transition-colors whitespace-nowrap cursor-pointer"
-          >
-            Fazer revisão semanal
-          </button>
+
+          {microFeedback && (
+            <p role="status" className="text-xs font-medium text-[#965F61] animate-mova-in">
+              {microFeedback}
+            </p>
+          )}
         </div>
-      )}
+      </section>
 
       <div className="grid grid-cols-1 lg:grid-cols-[1.05fr_0.95fr] gap-6 items-start">
         {/* Composer Form */}
         <form onSubmit={handleSubmit} className="mova-card p-6 sm:p-7 space-y-5">
-          {/* Mood selector */}
+          {/* Single 8-mood selector -> gently updates suggested affirmation */}
           <div className="space-y-2">
-            <label className="text-xs font-medium text-[#80636A]">Como você se sente agora?</label>
+            <label className="text-xs font-medium text-[#80636A]">
+              Como você se sente agora?
+            </label>
             <div className="flex flex-wrap gap-2">
               {MOOD_OPTIONS.map((option) => {
                 const active = mood === option.key;
@@ -266,7 +293,8 @@ export function DiaryPage({
                   <button
                     key={option.key}
                     type="button"
-                    onClick={() => setMood(option.key)}
+                    aria-pressed={active}
+                    onClick={() => handleSelectMood(option)}
                     className={`min-h-[40px] px-4 rounded-[12px] text-sm border transition-colors cursor-pointer ${
                       active
                         ? 'bg-[#F2E8E4] border-[#B98283] text-[#383331] font-medium'
@@ -411,7 +439,7 @@ export function DiaryPage({
                   <article key={entry.id} className="mova-card p-6 space-y-3">
                     <div className="flex items-start justify-between gap-3">
                       <div className="space-y-0.5">
-                        <p className="text-xs text-[#80636A] tabular-nums">
+                        <p className="text-xs text-[#80636A] mova-num">
                           {formatDatePtBr(entry.entry_date)} · {moodLabel}
                         </p>
                         <h3 className="font-serif text-[23px] font-medium text-[#383331] leading-snug">

@@ -48,7 +48,7 @@ export interface CuratedLibraryItem {
   card_bg: string;
 }
 
-/** 47 fotografias editoriais 35mm únicas — zero repetição em toda a biblioteca */
+/** 48 fotografias editoriais 35mm únicas — zero repetição em toda a biblioteca */
 const PHOTOS = {
   // Viagens (6 únicas)
   viaEiffel: '/src/assets/images/photo_paris_eiffel_1798404370122.jpg',
@@ -63,16 +63,17 @@ const PHOTOS = {
   carCargo: '/src/assets/images/mova_car_new_role_1798404994601.jpg',
   carEspec: '/src/assets/images/photo_career_specialization_1798404372191.jpg',
   carLinkedin: '/src/assets/images/photo_career_laptop_1798404372021.jpg',
-  carMesa: '/src/assets/images/goal_career_editorial_1798400247955.jpg',
+  carMesa: '/src/assets/images/mova_home_office_1798461751930.jpg',
   carLideranca: '/src/assets/images/mova_car_stage_1798404993641.jpg',
 
-  // Finanças (6 únicas)
+  // Finanças (7 únicas)
   finCartao: '/src/assets/images/mova_fin_credit_cards_1798405947802.jpg',
   finSerasa: '/src/assets/images/mova_fin_clean_1798404995069.jpg',
   finInvest: '/src/assets/images/mova_fin_invest_chart_clean_1798406116972.jpg',
   finDinheiro: '/src/assets/images/goal_finance_editorial_1798400248958.jpg',
   finDolar: '/src/assets/images/mova_fin_dollar_bills_1798405880091.jpg',
   finPlanejamento: '/src/assets/images/photo_finance_planning_1798404383562.jpg',
+  finCarroChaves: '/src/assets/images/mova_fin_carro_chaves_1798461464345.jpg',
 
   // Estudo (5 únicas)
   estDiploma: '/src/assets/images/mova_est_diploma_1798404996782.jpg',
@@ -417,6 +418,31 @@ export const CURATED_LIBRARY: CuratedLibraryItem[] = buildItems([
     aiPrompt:
       'Overhead 35mm editorial photo of calm monthly planning setup with cream linen journal, fountain pen, matte calculator and ceramic coffee cup on sunlit oak table, no text',
     card_bg: '#FFFFFF',
+  },
+  {
+    id: 'cur_fin_carro_chaves',
+    type: 'image',
+    frame: 'polaroid',
+    category: 'Finanças',
+    filterKey: 'Finanças',
+    title: 'Conquista do carro',
+    content: 'Chaves na mão, orçamento leve e autonomia.',
+    intentionTag: 'Conquista',
+    keywords: [
+      'carro',
+      'automóvel',
+      'chaves',
+      'compra de carro',
+      'compra de automóvel',
+      'veículo',
+      'conquista',
+      'finanças',
+    ],
+    photoUrl: PHOTOS.finCarroChaves,
+    fallbackUrl: PHOTOS.finPlanejamento,
+    aiPrompt:
+      'Editorial 35mm film photograph of a woman hands holding a minimalist car key fob with a blank dusty rose leather tag in golden morning sunlight, softly blurred pearl cream SUV behind, no license plate, no logo, no text',
+    card_bg: '#FAF7F4',
   },
 
   /* 4. Estudo */

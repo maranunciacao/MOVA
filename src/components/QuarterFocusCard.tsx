@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Check, Plus, Shield, X } from 'lucide-react';
+import { ArrowRight, Check, Plus, Shield, X } from 'lucide-react';
 import { GOAL_CATEGORIES } from '../types/mova';
 import type { GoalCategory } from '../types/mova';
 
@@ -9,7 +9,9 @@ interface QuarterFocusCardProps {
   onSaveFocusAreas: (areas: GoalCategory[]) => void;
   onSaveMonthlyNoItems: (items: string[]) => void;
   onOpenCategory?: (category: GoalCategory) => void;
+  onEditFocus?: () => void;
   compact?: boolean;
+  summaryOnly?: boolean;
 }
 
 const NO_SUGGESTIONS: string[] = [
@@ -29,7 +31,9 @@ export function QuarterFocusCard({
   onSaveFocusAreas,
   onSaveMonthlyNoItems,
   onOpenCategory,
+  onEditFocus,
   compact = false,
+  summaryOnly = false,
 }: QuarterFocusCardProps) {
   const [editingAreas, setEditingAreas] = useState(false);
   const [noDraft, setNoDraft] = useState('');
@@ -60,6 +64,83 @@ export function QuarterFocusCard({
   const handleRemoveNoItem = (index: number) => {
     onSaveMonthlyNoItems(monthlyNoItems.filter((_, idx) => idx !== index));
   };
+
+  if (summaryOnly) {
+    return (
+      <section
+        aria-labelledby="quarter-focus-heading"
+        className="mova-card px-5 py-4 sm:px-6 sm:py-5 space-y-3"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-0.5 min-w-0">
+            <p
+              id="quarter-focus-heading"
+              className="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.18em] text-[#B98283]"
+            >
+              <Shield className="w-3.5 h-3.5 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+              <span>FOCO DO TRIMESTRE</span>
+            </p>
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              {focusAreas.length > 0 ? (
+                focusAreas.map((cat, idx) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => onOpenCategory?.(cat)}
+                    className="inline-flex items-center gap-1.5 min-h-[30px] px-3 rounded-[10px] bg-[#FAF6F2] border border-[#ECE2DD] hover:border-[#B98283] text-xs font-medium text-[#383331] transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <span className="mova-num text-[11px] text-[#B98283]">0{idx + 1}</span>
+                    <span>{shortCategoryLabel(cat)}</span>
+                  </button>
+                ))
+              ) : (
+                <span className="text-xs text-[#80636A]">
+                  Nenhuma área prioritária definida ainda.
+                </span>
+              )}
+            </div>
+          </div>
+
+          {onEditFocus && (
+            <button
+              type="button"
+              onClick={onEditFocus}
+              className="inline-flex items-center gap-1 text-xs font-medium text-[#965F61] underline underline-offset-4 hover:text-[#383331] cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <span>Editar foco</span>
+              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          )}
+        </div>
+
+        <div className="pt-2.5 border-t border-[#ECE2DD] flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-[#80636A]">
+          <span className="font-medium text-[#383331] whitespace-nowrap">
+            Limites do mês:
+          </span>
+          {monthlyNoItems.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {monthlyNoItems.slice(0, 3).map((item, idx) => (
+                <span
+                  key={`${item}-${idx}`}
+                  className="inline-flex items-center px-2.5 py-0.5 rounded-[8px] bg-[#FAF7F4] border border-[#ECE2DD] text-[11px] text-[#383331]"
+                >
+                  <span className="text-[#965F61] font-medium mr-1">Não:</span>
+                  <span className="truncate max-w-[200px]">{item}</span>
+                </span>
+              ))}
+              {monthlyNoItems.length > 3 && (
+                <span className="mova-num text-[11px] text-[#80636A]">
+                  +{monthlyNoItems.length - 3}
+                </span>
+              )}
+            </div>
+          ) : (
+            <span>Nenhum limite registrado ainda — proteja sua energia em Metas.</span>
+          )}
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section aria-labelledby="quarter-focus-heading" className="mova-card p-6 sm:p-7 space-y-5">

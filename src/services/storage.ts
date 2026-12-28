@@ -1,3 +1,4 @@
+import { ENABLE_PREMIUM_PAYWALL } from '../config/appConfig';
 import { GOAL_CATEGORIES } from '../types/mova';
 import type {
   BillingCycle,
@@ -12,6 +13,7 @@ import type {
   GoalStep,
   JournalEntry,
   JournalMood,
+  MicroActionLog,
   MovaDatabase,
   PlanTier,
   User,
@@ -228,7 +230,7 @@ export function createSeedDatabase(): MovaDatabase {
   const user: User = {
     id: DEFAULT_USER_ID,
     name: 'Marcela',
-    email: 'marcela@mova.demo',
+    email: '',
     avatar_url: null,
     intention_phrase: 'Um passo de cada vez. Uma vida com intenção.',
     focus_year: 2027,
@@ -411,6 +413,7 @@ export function createSeedDatabase(): MovaDatabase {
     goal_steps: goalSteps,
     journal_entries: [],
     weekly_reviews: [],
+    micro_action_logs: [],
   };
 }
 
@@ -552,6 +555,7 @@ function normalizeDatabase(raw: MovaDatabase): MovaDatabase {
     goals,
     journal_entries: journalEntries,
     weekly_reviews: Array.isArray(raw.weekly_reviews) ? raw.weekly_reviews : [],
+    micro_action_logs: Array.isArray(raw.micro_action_logs) ? raw.micro_action_logs : [],
   };
 }
 
@@ -615,6 +619,76 @@ export function resetDatabase(): MovaDatabase {
   return seed;
 }
 
+export function deleteAllUserData(): MovaDatabase {
+  if (typeof window !== 'undefined') {
+    try {
+      const keysToRemove: string[] = [];
+      for (let i = 0; i < window.localStorage.length; i += 1) {
+        const key = window.localStorage.key(i);
+        if (key && key.startsWith('mova_')) {
+          keysToRemove.push(key);
+        }
+      }
+      keysToRemove.forEach((key) => window.localStorage.removeItem(key));
+      window.localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // ignore storage removal errors
+    }
+    try {
+      window.sessionStorage.clear();
+    } catch {
+      // ignore session storage errors
+    }
+  }
+
+  const timestamp = nowIso();
+  const emptyUser: User = {
+    id: DEFAULT_USER_ID,
+    name: '',
+    email: '',
+    avatar_url: null,
+    intention_phrase: 'Um passo de cada vez. Uma vida com intenção.',
+    focus_year: new Date().getFullYear() + 1,
+    plan: 'free',
+    billing_cycle: 'annual',
+    quarter_focus_areas: [],
+    monthly_no_items: [],
+    created_at: timestamp,
+    updated_at: timestamp,
+  };
+
+  const emptyBoard: VisionBoard = {
+    id: DEFAULT_BOARD_ID,
+    user_id: emptyUser.id,
+    title: 'Meu Vision Board',
+    subtitle: 'Um espaço livre para colar sonhos, fotos e inspirações no seu ritmo.',
+    year: emptyUser.focus_year,
+    mode: 'free',
+    theme: 'linen',
+    background_color: '#F5EFE9',
+    template: 'scrapbook',
+    created_at: timestamp,
+    updated_at: timestamp,
+  };
+
+  // Keep localStorage clean until the user actively starts again
+  return {
+    schema_version: SCHEMA_VERSION,
+    active_user_id: emptyUser.id,
+    active_board_id: emptyBoard.id,
+    is_authenticated: false,
+    favorite_item_ids: [],
+    users: [emptyUser],
+    vision_boards: [emptyBoard],
+    board_items: [],
+    goals: [],
+    goal_steps: [],
+    journal_entries: [],
+    weekly_reviews: [],
+    micro_action_logs: [],
+  };
+}
+
 export function exportDatabaseJson(db: MovaDatabase): string {
   return JSON.stringify(db, null, 2);
 }
@@ -654,13 +728,14 @@ export function toggleFavoriteLibraryItem(db: MovaDatabase, libItemId: string): 
   return nextDb;
 }
 
-/* ---------- Users & Local Demo Auth ---------- */
+/* ---------- Users & Local Access ---------- */
 
 export function getActiveUser(db: MovaDatabase): User {
   return db.users.find((u) => u.id === db.active_user_id) ?? db.users[0];
 }
 
 export function isPremiumUser(user: User): boolean {
+  if (!ENABLE_PREMIUM_PAYWALL) return true;
   return user.plan === 'premium';
 }
 
@@ -1503,10 +1578,130 @@ export function toggleGoalStep(db: MovaDatabase, stepId: string): MovaDatabase {
   return nextDb;
 }
 
-export function deleteGoalStep(db: MovaDatabase, stepId: string): MovaDatabase {
+export function updateGoalStepTitle(
+  db: MovaDatabase,
+  stepId: string,
+  title: string,
+): MovaDatabase {
+  const cleanTitle = title.trim();
+  if (!cleanTitle) return db;
+  const targetStep = db.goal_steps.find((s) => s.id === stepId);
+  if (!targetStep) return db;
+  const timestamp = nowIso();
+
   const nextDb: MovaDatabase = {
     ...db,
-    goal_steps: db.goal_steps.filter((s) => s.id !== stepId),
+    goal_steps: db.goal_steps.map((step) =>
+      step.id === stepId ? { ...step, title: cleanTitle } : step,
+    ),
+    goals: db.goals.map((goal) =>
+      goal.id === targetStep.goal_id ? { ...goal, updated_at: timestamp } : goal,
+    ),
+  };
+  saveDatabase(nextDb);
+  return nextDb;
+}
+
+export function reorderGoalStep(
+  db: MovaDatabase,
+  goalId: string,
+  stepId: string,
+  direction: 'up' | 'down',
+): MovaDatabase {
+  const siblingSteps = db.goal_steps
+    .filter((s) => s.goal_id === goalId)
+    .sort((a, b) => a.position_order - b.position_order);
+  const currentIndex = siblingSteps.findIndex((s) => s.id === stepId);
+  if (currentIndex === -1) return db;
+
+  const targetIndex = direction === 'up' ? currentIndex - 1 : currentIndex + 1;
+  if (targetIndex < 0 || targetIndex >= siblingSteps.length) return db;
+
+  const reordered = [...siblingSteps];
+  const [moved] = reordered.splice(currentIndex, 1);
+  reordered.splice(targetIndex, 0, moved);
+
+  const orderMap = new Map(reordered.map((step, idx) => [step.id, idx]));
+  const timestamp = nowIso();
+
+  const nextDb: MovaDatabase = {
+    ...db,
+    goal_steps: db.goal_steps.map((step) =>
+      orderMap.has(step.id) ? { ...step, position_order: orderMap.get(step.id)! } : step,
+    ),
+    goals: db.goals.map((goal) =>
+      goal.id === goalId ? { ...goal, updated_at: timestamp } : goal,
+    ),
+  };
+  saveDatabase(nextDb);
+  return nextDb;
+}
+
+export function loadSuggestedStepsForGoal(
+  db: MovaDatabase,
+  goalId: string,
+  suggestedSteps: string[],
+): MovaDatabase {
+  const user = getActiveUser(db);
+  const timestamp = nowIso();
+  const existingSteps = db.goal_steps.filter((s) => s.goal_id === goalId);
+  const existingTitles = new Set(existingSteps.map((s) => s.title.trim().toLowerCase()));
+
+  const uniqueNewTitles = suggestedSteps
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0 && !existingTitles.has(s.toLowerCase()));
+
+  if (uniqueNewTitles.length === 0) return db;
+
+  const createdSteps: GoalStep[] = uniqueNewTitles.map((title, idx) => ({
+    id: createId('step'),
+    goal_id: goalId,
+    user_id: user.id,
+    title,
+    is_completed: false,
+    position_order: existingSteps.length + idx,
+    created_at: timestamp,
+    completed_at: null,
+  }));
+
+  const nextGoals = db.goals.map((goal) => {
+    if (goal.id !== goalId) return goal;
+    const shouldReopen = goal.status === 'completed';
+    return {
+      ...goal,
+      status: shouldReopen ? ('in_progress' as GoalStatus) : goal.status,
+      completed_at: shouldReopen ? null : goal.completed_at,
+      updated_at: timestamp,
+    };
+  });
+
+  const nextDb: MovaDatabase = {
+    ...db,
+    goal_steps: [...db.goal_steps, ...createdSteps],
+    goals: nextGoals,
+  };
+  saveDatabase(nextDb);
+  return nextDb;
+}
+
+export function deleteGoalStep(db: MovaDatabase, stepId: string): MovaDatabase {
+  const target = db.goal_steps.find((s) => s.id === stepId);
+  const remaining = db.goal_steps.filter((s) => s.id !== stepId);
+
+  let normalized = remaining;
+  if (target) {
+    const siblings = remaining
+      .filter((s) => s.goal_id === target.goal_id)
+      .sort((a, b) => a.position_order - b.position_order);
+    const orderMap = new Map(siblings.map((step, idx) => [step.id, idx]));
+    normalized = remaining.map((step) =>
+      orderMap.has(step.id) ? { ...step, position_order: orderMap.get(step.id)! } : step,
+    );
+  }
+
+  const nextDb: MovaDatabase = {
+    ...db,
+    goal_steps: normalized,
   };
   saveDatabase(nextDb);
   return nextDb;
@@ -1675,6 +1870,34 @@ export function deleteWeeklyReview(db: MovaDatabase, reviewId: string): MovaData
   const nextDb: MovaDatabase = {
     ...db,
     weekly_reviews: (db.weekly_reviews ?? []).filter((r) => r.id !== reviewId),
+  };
+  saveDatabase(nextDb);
+  return nextDb;
+}
+
+export interface LogMicroActionInput {
+  category: GoalCategory;
+  text: string;
+}
+
+export function logMicroAction(
+  db: MovaDatabase,
+  input: LogMicroActionInput,
+): MovaDatabase {
+  const user = getActiveUser(db);
+  const timestamp = nowIso();
+  const entry: MicroActionLog = {
+    id: createId('micro'),
+    user_id: user.id,
+    category: input.category,
+    text: input.text.trim(),
+    completed_date: timestamp.slice(0, 10),
+    created_at: timestamp,
+  };
+
+  const nextDb: MovaDatabase = {
+    ...db,
+    micro_action_logs: [entry, ...(db.micro_action_logs ?? [])],
   };
   saveDatabase(nextDb);
   return nextDb;

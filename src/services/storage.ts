@@ -101,7 +101,9 @@ export function computeTemplateLayout(
 ): BoardItem[] {
   if (items.length === 0) return items;
 
-  const sorted = [...items].sort((a, b) => a.position_order - b.position_order);
+  const sorted = [...items]
+    .sort((a, b) => a.position_order - b.position_order)
+    .map((item) => ({ ...item, is_featured: false, featured_restore: undefined }));
 
   if (template === 'grid') {
     const count = sorted.length;
@@ -1136,7 +1138,12 @@ export function applyBoardTemplate(db: MovaDatabase, template: BoardTemplate): M
 export function updateBoardItemLayout(
   db: MovaDatabase,
   itemId: string,
-  layout: Partial<Pick<BoardItem, 'x' | 'y' | 'w' | 'h' | 'rotation' | 'z_index'>>,
+  layout: Partial<
+    Pick<
+      BoardItem,
+      'x' | 'y' | 'w' | 'h' | 'rotation' | 'z_index' | 'is_featured' | 'featured_restore'
+    >
+  >,
   switchToFreeform = false,
 ): MovaDatabase {
   const board = getPrimaryVisionBoard(db);
@@ -1160,6 +1167,10 @@ export function updateBoardItemLayout(
             rotation:
               layout.rotation !== undefined ? clamp(layout.rotation, -25, 25) : item.rotation,
             z_index: layout.z_index !== undefined ? layout.z_index : item.z_index,
+            is_featured:
+              'is_featured' in layout ? layout.is_featured : item.is_featured,
+            featured_restore:
+              'featured_restore' in layout ? layout.featured_restore : item.featured_restore,
             updated_at: timestamp,
           }
         : item,

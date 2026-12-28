@@ -48,71 +48,95 @@ export interface CuratedLibraryItem {
   card_bg: string;
 }
 
-/** 48 fotografias editoriais 35mm únicas — zero repetição em toda a biblioteca */
+/** 72 fotografias editoriais 35mm únicas — zero repetição em toda a biblioteca */
 const PHOTOS = {
-  // Viagens (6 únicas)
+  // Viagens (7 únicas)
   viaEiffel: '/src/assets/images/photo_paris_eiffel_1798404370122.jpg',
   viaLondon: '/src/assets/images/photo_london_bigben_1798404369461.jpg',
   viaThailand: '/src/assets/images/photo_thailand_temple_1798404370811.jpg',
   viaAviao: '/src/assets/images/photo_airplane_window_1798404370092.jpg',
   viaTrem: '/src/assets/images/photo_scenic_train_1798404371085.jpg',
   viaMalas: '/src/assets/images/mova_via_malas_checklist_1798405725219.jpg',
+  viaSolo: '/src/assets/images/mova_viagem_solo_negra_1798467763910.jpg',
 
-  // Carreira (6 únicas)
-  carPromocao: '/src/assets/images/photo_career_leadership_1798404371742.jpg',
+  // Carreira (8 únicas)
+  carPromocao: '/src/assets/images/mova_promocao_mulher_negra_1798466610704.jpg',
   carCargo: '/src/assets/images/mova_car_new_role_1798404994601.jpg',
   carEspec: '/src/assets/images/photo_career_specialization_1798404372191.jpg',
   carLinkedin: '/src/assets/images/photo_career_laptop_1798404372021.jpg',
   carMesa: '/src/assets/images/mova_home_office_1798461751930.jpg',
   carLideranca: '/src/assets/images/mova_car_stage_1798404993641.jpg',
+  carProjetoAutoral: '/src/assets/images/goal_career_editorial_1798400247955.jpg',
+  carEquilibrio: '/src/assets/images/mova_fechando_laptop_1798467765126.jpg',
 
-  // Finanças (7 únicas)
+  // Finanças (9 únicas)
   finCartao: '/src/assets/images/mova_fin_credit_cards_1798405947802.jpg',
-  finSerasa: '/src/assets/images/mova_fin_clean_1798404995069.jpg',
+  finSerasa: '/src/assets/images/mova_score_positivo_1798466401066.jpg',
   finInvest: '/src/assets/images/mova_fin_invest_chart_clean_1798406116972.jpg',
   finDinheiro: '/src/assets/images/goal_finance_editorial_1798400248958.jpg',
   finDolar: '/src/assets/images/mova_fin_dollar_bills_1798405880091.jpg',
-  finPlanejamento: '/src/assets/images/photo_finance_planning_1798404383562.jpg',
+  finPlanejamento: '/src/assets/images/mova_calendario_planejamento_1798466400200.jpg',
   finCarroChaves: '/src/assets/images/mova_fin_carro_chaves_1798461464345.jpg',
+  finPaz: '/src/assets/images/mova_saldo_bancario_realista_1798467779245.jpg',
+  finNovaRenda: '/src/assets/images/mova_home_financas_1798461128382.jpg',
 
-  // Estudo (5 únicas)
+  // Estudo (10 únicas)
   estDiploma: '/src/assets/images/mova_est_diploma_1798404996782.jpg',
-  estUniversidade: '/src/assets/images/photo_study_university_1798404383744.jpg',
+  estUniversidade: '/src/assets/images/mova_universidade_campus_1798466400977.jpg',
   estCertificado: '/src/assets/images/mova_est_cert_1798405007828.jpg',
-  estConcurso: '/src/assets/images/mova_est_exam_1798405009901.jpg',
+  estConcurso: '/src/assets/images/mova_lista_aprovacao_1798466400901.jpg',
   estBiblioteca: '/src/assets/images/mova_est_livros_1798406226122.jpg',
+  estHabilidades: '/src/assets/images/mova_est_exam_1798405009901.jpg',
+  estInstrumento: '/src/assets/images/mova_instrumento_musical_1798466972743.jpg',
+  estOratoria: '/src/assets/images/photo_career_leadership_1798404371742.jpg',
+  estLeitura: '/src/assets/images/inspo_estudos_1798402680290.jpg',
+  estHobby: '/src/assets/images/mova_hobby_criativo_1798466973615.jpg',
 
-  // Casa própria (6 únicas)
+  // Casa própria (8 únicas)
   casPraia: '/src/assets/images/photo_house_beach_pool_1798404385199.jpg',
-  casMcmv: '/src/assets/images/mova_cas_entrega_chaves_clean_1798406359877.jpg',
-  casApartamento: '/src/assets/images/inspo_casa_propria_1798401679162.jpg',
+  casMcmv: '/src/assets/images/mova_recebendo_chaves_1798468092086.jpg',
+  casApartamento: '/src/assets/images/mova_predio_apartamentos_1798466401498.jpg',
   casSobrado: '/src/assets/images/mova_cas_sobrado_1798405008754.jpg',
   casPiscina: '/src/assets/images/mova_cas_pool_1798405009409.jpg',
   casChaves: '/src/assets/images/photo_house_keys_1798404385062.jpg',
+  casCantinhoVerde: '/src/assets/images/mova_quintal_plantas_1798467763654.jpg',
+  casLarOrganizado: '/src/assets/images/inspo_casa_propria_1798401679162.jpg',
 
-  // Saúde (8 únicas)
+  // Saúde (15 únicas)
   sauAcademia: '/src/assets/images/mova_sau_academia_1798406446372.jpg',
-  sauFitness: '/src/assets/images/mova_sau_fitness_1798405009649.jpg',
-  sauEstetica: '/src/assets/images/inspo_autocuidado_1798401679001.jpg',
+  sauFitness: '/src/assets/images/mova_ioga_mulher_negra_1798467439187.jpg',
+  sauEstetica: '/src/assets/images/mova_skincare_creme_1798467439751.jpg',
   sauManicure: '/src/assets/images/mova_sau_manicure_1798405011548.jpg',
   sauDentista: '/src/assets/images/mova_sau_dentista_1798406546862.jpg',
   sauConsulta: '/src/assets/images/mova_sau_consulta_1798406547643.jpg',
   sauGineco: '/src/assets/images/mova_sau_gineco_1798405023982.jpg',
   sauMamo: '/src/assets/images/mova_sau_mamo_1798406547448.jpg',
+  sauRotinaFitness: '/src/assets/images/mova_morena_exercicio_1798467438906.jpg',
+  sauCorpoForte: '/src/assets/images/mova_corpo_normal_forca_1798467585931.jpg',
+  sauAlimentacao: '/src/assets/images/mova_alimentacao_saudavel_1798466971844.jpg',
+  sauCheckup: '/src/assets/images/mova_consulta_medica_negra_1798467440676.jpg',
+  sauTerapia: '/src/assets/images/mova_terapia_acolhimento_1798466972451.jpg',
+  sauSono: '/src/assets/images/mova_fin_clean_1798404995069.jpg',
+  sauRitual: '/src/assets/images/photo_health_care_1798404387517.jpg',
 
-  // Amor e família (6 únicas)
-  amoFilhos: '/src/assets/images/inspo_amor_familia_1798401681008.jpg',
+  // Amor e família (10 únicas)
+  amoFilhos: '/src/assets/images/mova_bebes_diversos_1798466520154.jpg',
   amoReconciliacao: '/src/assets/images/mova_amo_bridge_1798405025250.jpg',
   amoNovoAmor: '/src/assets/images/mova_amo_newlove_1798405025466.jpg',
   amoDivorcio: '/src/assets/images/vision_board_hero_1798400247999.jpg',
   amoCasamento: '/src/assets/images/photo_love_wedding_baby_1798404385535.jpg',
   amoBebe: '/src/assets/images/mova_amo_baby_1798405025284.jpg',
+  amoAmizades: '/src/assets/images/mova_amizades_cafe_1798466972767.jpg',
+  amoTempoFamilia: '/src/assets/images/inspo_amor_familia_1798401681008.jpg',
+  amoLeve: '/src/assets/images/inspo_viagens_1798401677792.jpg',
+  amoPet: '/src/assets/images/mova_pet_cachorro_1798466973447.jpg',
 
-  // Morar fora (4 únicas)
+  // Morar fora (5 únicas)
   extPassaporte: '/src/assets/images/photo_abroad_passport_1798404386351.jpg',
   extAviao: '/src/assets/images/mova_ext_flight_1798405026633.jpg',
-  extVisto: '/src/assets/images/mova_ext_visa_1798405025562.jpg',
-  extImigracao: '/src/assets/images/inspo_morar_fora_1798401679009.jpg',
+  extVisto: '/src/assets/images/mova_visto_aprovado_1798466716395.jpg',
+  extImigracao: '/src/assets/images/mova_malas_viagem_1798467439943.jpg',
+  extTemporada: '/src/assets/images/mova_museu_galeria_1798467763176.jpg',
 } as const;
 
 type CuratedSeed = Omit<CuratedLibraryItem, 'image_url'>;
@@ -921,7 +945,655 @@ export const CURATED_LIBRARY: CuratedLibraryItem[] = buildItems([
       'Editorial 35mm photograph of a charming sunlit European balcony overlooking terracotta rooftops at golden hour with packed beige suitcase beside doorway, serene new home abroad, no text',
     card_bg: '#FFFFFF',
   },
+  /* ---------- Novas inspirações (24 únicas) ---------- */
+
+  /* Saúde (+7) */
+  {
+    id: 'cur_sau_rotina_fitness',
+    type: 'image',
+    frame: 'polaroid',
+    category: 'Saúde e autocuidado',
+    filterKey: 'Saúde',
+    title: 'Rotina fitness',
+    content: 'Constância no movimento, treino e disposição diária.',
+    intentionTag: 'Constância',
+    keywords: ['academia', 'treino', 'exercício', 'pilates', 'corrida', 'rotina fitness', 'fitness'],
+    photoUrl: PHOTOS.sauRotinaFitness,
+    fallbackUrl: PHOTOS.sauAcademia,
+    aiPrompt:
+      'Sunlit boutique pilates and yoga studio with wooden reformer, cork mat and linen curtains, 35mm film aesthetic',
+    card_bg: '#FAF7F4',
+  },
+  {
+    id: 'cur_sau_corpo_forte',
+    type: 'image',
+    frame: 'polaroid',
+    category: 'Saúde e autocuidado',
+    filterKey: 'Saúde',
+    title: 'Corpo saudável e forte',
+    content: 'Energia, vitalidade e respeito ao meu próprio ritmo.',
+    intentionTag: 'Vitalidade',
+    keywords: ['corpo saudável', 'força', 'bem-estar', 'energia', 'vitalidade', 'saúde'],
+    photoUrl: PHOTOS.sauCorpoForte,
+    fallbackUrl: PHOTOS.sauFitness,
+    aiPrompt:
+      'Folded organic cream linen towel with blush ribbon and ceramic bowl of chamomile flowers on sunlit oak table, 35mm film aesthetic',
+    card_bg: '#FAF7F4',
+  },
+  {
+    id: 'cur_sau_alimentacao',
+    type: 'image',
+    frame: 'polaroid',
+    category: 'Saúde e autocuidado',
+    filterKey: 'Saúde',
+    title: 'Alimentação saudável',
+    content: 'Refeições coloridas, nutritivas e feitas com prazer.',
+    intentionTag: 'Nutrição',
+    keywords: ['dieta', 'dieta saudável', 'nutrição', 'comer bem', 'água', 'alimentação', 'receitas'],
+    photoUrl: PHOTOS.sauAlimentacao,
+    fallbackUrl: PHOTOS.sauEstetica,
+    aiPrompt:
+      'Overhead 35mm photograph of vibrant healthy Mediterranean bowl with avocado, roasted sweet potato, greens and lemon water carafe',
+    card_bg: '#FAF7F4',
+  },
+  {
+    id: 'cur_sau_checkup',
+    type: 'image',
+    frame: 'polaroid',
+    category: 'Saúde e autocuidado',
+    filterKey: 'Saúde',
+    title: 'Check-up de saúde',
+    content: 'Exames preventivos e consultas anuais em dia.',
+    intentionTag: 'Prevenção',
+    keywords: ['check-up', 'check up', 'checkup', 'médico', 'ginecologista', 'mamografia', 'sangue', 'dentista', 'exames'],
+    photoUrl: PHOTOS.sauCheckup,
+    fallbackUrl: PHOTOS.sauConsulta,
+    aiPrompt:
+      'Calm minimalist sunlit health clinic room with neutral linen and oak details, editorial 35mm film photograph',
+    isSensitive: true,
+    card_bg: '#FAF7F4',
+  },
+  {
+    id: 'cur_sau_terapia',
+    type: 'image',
+    frame: 'polaroid',
+    category: 'Saúde e autocuidado',
+    filterKey: 'Saúde',
+    title: 'Fazer terapia',
+    content: 'Cuidar da saúde emocional com escuta, limites e clareza.',
+    intentionTag: 'Acolhimento',
+    keywords: ['terapia', 'psicóloga', 'psicologia', 'saúde mental', 'autoconhecimento', 'ansiedade', 'emocional'],
+    photoUrl: PHOTOS.sauTerapia,
+    fallbackUrl: PHOTOS.sauConsulta,
+    aiPrompt:
+      'Sunlit cream boucle armchair with dusty rose pillow, herbal tea, open journal and olive tree, calm therapy room, 35mm film',
+    isSensitive: true,
+    card_bg: '#FAF7F4',
+  },
+  {
+    id: 'cur_sau_sono',
+    type: 'image',
+    frame: 'polaroid',
+    category: 'Saúde e autocuidado',
+    filterKey: 'Saúde',
+    title: 'Sono reparador',
+    content: 'Noites tranquilas e ritual noturno longe das telas.',
+    intentionTag: 'Descanso',
+    keywords: ['sono', 'dormir', 'descanso', 'desconectar', 'insônia', 'noite', 'chá'],
+    photoUrl: PHOTOS.sauSono,
+    fallbackUrl: PHOTOS.sauEstetica,
+    aiPrompt:
+      'Steaming chamomile tea mug beside olive branch and closed cream linen journal in soft golden light, 35mm film aesthetic',
+    card_bg: '#FAF7F4',
+  },
+  {
+    id: 'cur_sau_ritual',
+    type: 'image',
+    frame: 'polaroid',
+    category: 'Saúde e autocuidado',
+    filterKey: 'Saúde',
+    title: 'Ritual de autocuidado',
+    content: 'Pausas reais para cuidar da pele, mente e presença.',
+    intentionTag: 'Presença',
+    keywords: ['skincare', 'pausa', 'calma', 'autocuidado', 'pele', 'banho', 'presença'],
+    photoUrl: PHOTOS.sauRitual,
+    fallbackUrl: PHOTOS.sauEstetica,
+    aiPrompt:
+      'Minimalist botanical face oil dropper, blush folded gauze towel, chamomile flowers and bath salts on travertine, 35mm film',
+    card_bg: '#FAF7F4',
+  },
+
+  /* Estudo (+5) */
+  {
+    id: 'cur_est_habilidades',
+    type: 'image',
+    frame: 'polaroid',
+    category: 'Estudos',
+    filterKey: 'Estudo',
+    title: 'Novas habilidades',
+    content: 'Curiosidade viva para aprender algo fora da rotina.',
+    intentionTag: 'Curiosidade',
+    keywords: ['aprender', 'curso', 'workshop', 'habilidades', 'estudo', 'novidade'],
+    photoUrl: PHOTOS.estHabilidades,
+    fallbackUrl: PHOTOS.estBiblioteca,
+    aiPrompt:
+      'Calm study corner with analog desk clock, linen textbooks and ceramic coffee mug in warm daylight, 35mm film',
+    card_bg: '#FAF7F4',
+  },
+  {
+    id: 'cur_est_instrumento',
+    type: 'image',
+    frame: 'polaroid',
+    category: 'Estudos',
+    filterKey: 'Estudo',
+    title: 'Instrumento musical',
+    content: 'Aprender acordes, piano ou violão no meu tempo.',
+    intentionTag: 'Expressão',
+    keywords: ['música', 'tocar instrumento', 'violão', 'piano', 'canto', 'acordes', 'instrumento'],
+    photoUrl: PHOTOS.estInstrumento,
+    fallbackUrl: PHOTOS.estBiblioteca,
+    aiPrompt:
+      'Warm sunlit music corner with natural wood acoustic guitar and cream upright piano with sheet music, 35mm film',
+    card_bg: '#FAF7F4',
+  },
+  {
+    id: 'cur_est_oratoria',
+    type: 'image',
+    frame: 'polaroid',
+    category: 'Estudos',
+    filterKey: 'Estudo',
+    title: 'Curso de oratória',
+    content: 'Comunicar minhas ideias em público com firmeza e calma.',
+    intentionTag: 'Voz',
+    keywords: ['oratória', 'falar em público', 'comunicação', 'apresentação', 'voz', 'dicção'],
+    photoUrl: PHOTOS.estOratoria,
+    fallbackUrl: PHOTOS.carLideranca,
+    aiPrompt:
+      'Confident woman speaking calmly in a sunlit modern creative studio meeting, 35mm film editorial photography',
+    card_bg: '#FAF7F4',
+  },
+  {
+    id: 'cur_est_leitura',
+    type: 'image',
+    frame: 'polaroid',
+    category: 'Estudos',
+    filterKey: 'Estudo',
+    title: 'Hábito de leitura',
+    content: 'Páginas diárias que ampliam repertório e imaginação.',
+    intentionTag: 'Repertório',
+    keywords: ['livros', 'ler', 'literatura', 'leitura', 'hábito de leitura', 'páginas'],
+    photoUrl: PHOTOS.estLeitura,
+    fallbackUrl: PHOTOS.estBiblioteca,
+    aiPrompt:
+      'Open botanical books, handwritten notebook and herbal tea cup by a sunlit garden window, 35mm film',
+    card_bg: '#FAF7F4',
+  },
+  {
+    id: 'cur_est_hobby',
+    type: 'image',
+    frame: 'polaroid',
+    category: 'Estudos',
+    filterKey: 'Estudo',
+    title: 'Hobby criativo',
+    content: 'Cerâmica, pintura ou fotografia só pelo prazer de criar.',
+    intentionTag: 'Criação',
+    keywords: ['arte', 'manual', 'criatividade', 'cerâmica', 'pintura', 'aquarela', 'fotografia', 'hobby'],
+    photoUrl: PHOTOS.estHobby,
+    fallbackUrl: PHOTOS.estBiblioteca,
+    aiPrompt:
+      'Overhead 35mm photograph of pottery and watercolor studio table with ceramic bowls, paintbrushes and blush linen apron',
+    card_bg: '#FAF7F4',
+  },
+
+  /* Amor e família (+4) */
+  {
+    id: 'cur_amo_amizades',
+    type: 'image',
+    frame: 'polaroid',
+    category: 'Amor e família',
+    filterKey: 'Amor e família',
+    title: 'Cuidar das amizades',
+    content: 'Estar presente com amigas queridas em cafés e risadas.',
+    intentionTag: 'Presença',
+    keywords: ['amigas', 'amizade', 'social', 'encontros', 'café', 'amigos'],
+    photoUrl: PHOTOS.amoAmizades,
+    fallbackUrl: PHOTOS.amoFilhos,
+    aiPrompt:
+      'Three diverse smiling women friends laughing over coffee and croissants at a sunlit cafe table, 35mm film',
+    card_bg: '#FAF7F4',
+  },
+  {
+    id: 'cur_amo_tempo_familia',
+    type: 'image',
+    frame: 'polaroid',
+    category: 'Amor e família',
+    filterKey: 'Amor e família',
+    title: 'Tempo em família',
+    content: 'Almoços sem pressa e memórias afetivas com quem amo.',
+    intentionTag: 'Raízes',
+    keywords: ['pais', 'filhos', 'casa cheia', 'afeto', 'família', 'almoço', 'encontro'],
+    photoUrl: PHOTOS.amoTempoFamilia,
+    fallbackUrl: PHOTOS.amoFilhos,
+    aiPrompt:
+      'Warm candid outdoor family table at golden hour with fresh bread and linen tablecloth, 35mm film aesthetic',
+    card_bg: '#FAF7F4',
+  },
+  {
+    id: 'cur_amo_leve',
+    type: 'image',
+    frame: 'polaroid',
+    category: 'Amor e família',
+    filterKey: 'Amor e família',
+    title: 'Amor leve e recíproco',
+    content: 'Parceria madura com diálogo, admiração e paz.',
+    intentionTag: 'Reciprocidade',
+    keywords: ['relacionamento', 'casal', 'namoro', 'parceria', 'amor leve', 'diálogo'],
+    photoUrl: PHOTOS.amoLeve,
+    fallbackUrl: PHOTOS.amoNovoAmor,
+    aiPrompt:
+      'Two ceramic coffee cups on a sunlit coastal balcony with blowing sheer linen curtains and pink bougainvillea, 35mm film',
+    card_bg: '#FAF7F4',
+  },
+  {
+    id: 'cur_amo_pet',
+    type: 'image',
+    frame: 'polaroid',
+    category: 'Amor e família',
+    filterKey: 'Amor e família',
+    title: 'Companhia de um pet',
+    content: 'Passeios, afeto diário e alegria simples em casa.',
+    intentionTag: 'Afeto',
+    keywords: ['cachorro', 'gato', 'adotar pet', 'pet', 'animal', 'companheiro'],
+    photoUrl: PHOTOS.amoPet,
+    fallbackUrl: PHOTOS.amoTempoFamilia,
+    aiPrompt:
+      'Calm golden retriever dog resting on oatmeal linen rug in a sunlit living room beside green balcony plants, 35mm film',
+    card_bg: '#FAF7F4',
+  },
+
+  /* Carreira (+2) */
+  {
+    id: 'cur_car_projeto_autoral',
+    type: 'image',
+    frame: 'polaroid',
+    category: 'Carreira',
+    filterKey: 'Carreira',
+    title: 'Projeto autoral',
+    content: 'Tirar do papel uma ideia, marca ou mentoria própria.',
+    intentionTag: 'Autonomia',
+    keywords: ['projeto autoral', 'marca', 'mentoria', 'empreender', 'ideia', 'negócio'],
+    photoUrl: PHOTOS.carProjetoAutoral,
+    fallbackUrl: PHOTOS.carMesa,
+    aiPrompt:
+      'Dusty rose linen hardcover notebook, brass fountain pen and dried branch on travertine stone in morning light, 35mm film',
+    card_bg: '#FAF7F4',
+  },
+  {
+    id: 'cur_car_equilibrio',
+    type: 'image',
+    frame: 'polaroid',
+    category: 'Carreira',
+    filterKey: 'Carreira',
+    title: 'Equilíbrio e limites',
+    content: 'Encerrar o expediente no horário e proteger minha vida.',
+    intentionTag: 'Limites',
+    keywords: ['equilíbrio', 'limites', 'descanso', 'vida pessoal', 'expediente', 'rotina'],
+    photoUrl: PHOTOS.carEquilibrio,
+    fallbackUrl: PHOTOS.carMesa,
+    aiPrompt:
+      'Sunlit rattan reading chair by open window with sheer linen curtains and warm tea mug, peaceful afternoon pause, 35mm film',
+    card_bg: '#FAF7F4',
+  },
+
+  /* Finanças (+2) */
+  {
+    id: 'cur_fin_paz',
+    type: 'image',
+    frame: 'polaroid',
+    category: 'Finanças',
+    filterKey: 'Finanças',
+    title: 'Paz financeira',
+    content: 'Organizar contas, quitar pendências e respirar aliviada.',
+    intentionTag: 'Alívio',
+    keywords: ['dívidas', 'serasa', 'orçamento', 'paz financeira', 'pendências', 'contas'],
+    photoUrl: PHOTOS.finPaz,
+    fallbackUrl: PHOTOS.finPlanejamento,
+    aiPrompt:
+      'Clean cream card sleeve, brass clip and stoneware espresso cup on sunlit travertine stone, 35mm film aesthetic',
+    card_bg: '#FAF7F4',
+  },
+  {
+    id: 'cur_fin_nova_renda',
+    type: 'image',
+    frame: 'polaroid',
+    category: 'Finanças',
+    filterKey: 'Finanças',
+    title: 'Nova fonte de renda',
+    content: 'Valorizar meu trabalho e ampliar meus ganhos mensais.',
+    intentionTag: 'Expansão',
+    keywords: ['renda extra', 'nova fonte de renda', 'ganhos', 'faturamento', 'freela', 'valorizar'],
+    photoUrl: PHOTOS.finNovaRenda,
+    fallbackUrl: PHOTOS.finDinheiro,
+    aiPrompt:
+      'Minimalist tablet displaying growth chart beside leather wallet, golden pen and calculator on travertine desk, 35mm film',
+    card_bg: '#FAF7F4',
+  },
+
+  /* Casa própria (+2) */
+  {
+    id: 'cur_cas_cantinho_verde',
+    type: 'image',
+    frame: 'polaroid',
+    category: 'Casa própria',
+    filterKey: 'Casa própria',
+    title: 'Cantinho verde',
+    content: 'Luz natural, plantas vivas e frescor pela casa.',
+    intentionTag: 'Frescor',
+    keywords: ['plantas', 'cantinho verde', 'jardim', 'folhagens', 'luz natural', 'decoração'],
+    photoUrl: PHOTOS.casCantinhoVerde,
+    fallbackUrl: PHOTOS.casApartamento,
+    aiPrompt:
+      'Sunlit wooden shelf with fresh eucalyptus stem in glass vase, handmade stoneware bowls and fiddle-leaf fig plant, 35mm film',
+    card_bg: '#FAF7F4',
+  },
+  {
+    id: 'cur_cas_lar_organizado',
+    type: 'image',
+    frame: 'polaroid',
+    category: 'Casa própria',
+    filterKey: 'Casa própria',
+    title: 'Lar organizado',
+    content: 'Ambientes leves onde cada coisa tem seu lugar.',
+    intentionTag: 'Leveza',
+    keywords: ['organização', 'lar organizado', 'arrumar casa', 'minimalismo', 'casa', 'rotina'],
+    photoUrl: PHOTOS.casLarOrganizado,
+    fallbackUrl: PHOTOS.casApartamento,
+    aiPrompt:
+      'Spotless calm sunlit living room with cream linen sofa, travertine coffee table and olive branch vase, 35mm film',
+    card_bg: '#FAF7F4',
+  },
+
+  /* Viagens (+1) */
+  {
+    id: 'cur_via_solo',
+    type: 'image',
+    frame: 'polaroid',
+    category: 'Viagens',
+    filterKey: 'Viagens',
+    title: 'Viagem solo',
+    content: 'Conhecer um destino novo na minha própria companhia.',
+    intentionTag: 'Liberdade',
+    keywords: ['viagem solo', 'sozinha', 'autonomia', 'aventura', 'destino', 'viagem'],
+    photoUrl: PHOTOS.viaSolo,
+    fallbackUrl: PHOTOS.viaMalas,
+    aiPrompt:
+      'Minimalist linen travel document organizer, blank boarding pass silhouette, brass pen and latte on oak table, 35mm film',
+    card_bg: '#FAF7F4',
+  },
+
+  /* Morar fora (+1) */
+  {
+    id: 'cur_ext_temporada',
+    type: 'image',
+    frame: 'polaroid',
+    category: 'Morar fora',
+    filterKey: 'Morar fora',
+    title: 'Temporada cultural',
+    content: 'Viver semanas de imersão em outra língua e cultura.',
+    intentionTag: 'Imersão',
+    keywords: ['intercâmbio', 'imersão', 'língua', 'cultura', 'temporada', 'exterior', 'morar fora'],
+    photoUrl: PHOTOS.extTemporada,
+    fallbackUrl: PHOTOS.extImigracao,
+    aiPrompt:
+      'Classic European university architecture and sunlit stone library courtyard in warm afternoon light, 35mm film',
+    card_bg: '#FAF7F4',
+  },
 ]);
+
+export interface GoalStarterFromBoard {
+  completion_criteria: string;
+  next_15min_step: string;
+  initial_steps: [string, string, string];
+}
+
+const GOAL_STARTERS_BY_TITLE: Record<string, GoalStarterFromBoard> = {
+  'rotina fitness': {
+    completion_criteria: 'Treinar com regularidade por 8 semanas seguidas, respeitando descanso e energia.',
+    next_15min_step: 'Escolher 3 horários fixos na agenda da semana para me movimentar.',
+    initial_steps: [
+      'Definir a modalidade principal (academia, pilates ou corrida)',
+      'Separar roupa e horários viáveis na semana',
+      'Registrar a primeira semana completa de treinos',
+    ],
+  },
+  'corpo saudável e forte': {
+    completion_criteria: 'Sentir mais disposição diária, mobilidade e constância nos hábitos físicos por 3 meses.',
+    next_15min_step: 'Anotar 2 sinais práticos de força e energia que quero perceber no meu dia.',
+    initial_steps: [
+      'Planejar rotina equilibrada de força, mobilidade e descanso',
+      'Acompanhar evolução semanal de disposição sem comparações',
+      'Revisar metas de movimento ao final de cada mês',
+    ],
+  },
+  'alimentação saudável': {
+    completion_criteria: 'Manter pelo menos 5 dias por semana com refeições planejadas, variadas e boa hidratação.',
+    next_15min_step: 'Listar 3 refeições práticas e gostosas para incluir no cardápio da semana.',
+    initial_steps: [
+      'Montar lista base de compras com alimentos naturais',
+      'Organizar pré-preparo simples para almoços da semana',
+      'Deixar garrafa de água por perto durante o trabalho',
+    ],
+  },
+  'check-up de saúde': {
+    completion_criteria: 'Todas as consultas e exames preventivos anuais agendados, realizados e avaliados.',
+    next_15min_step: 'Conferir a data dos últimos exames e escolher a primeira consulta para marcar.',
+    initial_steps: [
+      'Listar consultas essenciais do ano (clínico, gineco e dentista)',
+      'Agendar os primeiros horários pelo convênio ou rede escolhida',
+      'Realizar exames e guardar resultados em pasta organizada',
+    ],
+  },
+  'fazer terapia': {
+    completion_criteria: 'Encontrar profissional acolhedora e manter sessões regulares por pelo menos 3 meses.',
+    next_15min_step: 'Anotar 3 temas ou limites que mais quero cuidar na terapia agora.',
+    initial_steps: [
+      'Definir formato (online ou presencial) e orçamento mensal',
+      'Pesquisar indicações e agendar conversa inicial',
+      'Reservar horário fixo na semana com privacidade',
+    ],
+  },
+  'sono reparador': {
+    completion_criteria: 'Dormir bem na maioria das noites por 30 dias com ritual noturno longe das telas.',
+    next_15min_step: 'Configurar alarme gentil para iniciar o desligamento das telas hoje à noite.',
+    initial_steps: [
+      'Definir horário regular para deitar e acordar',
+      'Criar ritual simples (chá, luz baixa e livro) 30 min antes',
+      'Ajustar ambiente do quarto para mais conforto e silêncio',
+    ],
+  },
+  'ritual de autocuidado': {
+    completion_criteria: 'Cumprir ao menos 3 pausas semanais intencionais para pele, mente e presença.',
+    next_15min_step: 'Escolher um momento curto de hoje para uma pausa tranquila sem celular.',
+    initial_steps: [
+      'Simplificar rotina de skincare que caiba no dia real',
+      'Reservar bloco semanal só para descanso e presença',
+      'Manter itens favoritos acessíveis no quarto ou banheiro',
+    ],
+  },
+  'novas habilidades': {
+    completion_criteria: 'Concluir um curso ou oficina prática e aplicar a nova habilidade em um projeto real.',
+    next_15min_step: 'Listar 2 temas que despertam minha curiosidade e escolher o favorito.',
+    initial_steps: [
+      'Pesquisar curso ou workshop curto e bem avaliado',
+      'Reservar 2 blocos semanais de estudo na agenda',
+      'Criar um pequeno exercício prático ao final do curso',
+    ],
+  },
+  'instrumento musical': {
+    completion_criteria: 'Tocar 3 músicas completas com fluidez no ritmo escolhido após 3 meses de prática.',
+    next_15min_step: 'Escolher o instrumento e separar 15 minutos de prática para a primeira aula.',
+    initial_steps: [
+      'Definir aulas (presencial, online ou app guiado)',
+      'Estabelecer prática leve de 15 a 20 min, 3x por semana',
+      'Escolher a primeira música simples para treinar acordes',
+    ],
+  },
+  'curso de oratória': {
+    completion_criteria: 'Concluir curso/treino e realizar uma apresentação em público com segurança e clareza.',
+    next_15min_step: 'Gravar um áudio curto de 1 minuto apresentando uma ideia para observar ritmo e voz.',
+    initial_steps: [
+      'Selecionar curso ou mentoria de comunicação e oratória',
+      'Treinar postura, respiração e roteiro em voz alta',
+      'Participar de uma apresentação ou reunião real aplicando as técnicas',
+    ],
+  },
+  'hábito de leitura': {
+    completion_criteria: 'Ler com constância pelo menos 4 livros completos nos próximos 6 meses.',
+    next_15min_step: 'Escolher o próximo livro da pilha e ler as primeiras 10 páginas hoje.',
+    initial_steps: [
+      'Separar 3 títulos que quero realmente aproveitar este ano',
+      'Criar horário fixo de 15 min de leitura (manhã ou noite)',
+      'Registrar aprendizados ou trechos favoritos no diário',
+    ],
+  },
+  'hobby criativo': {
+    completion_criteria: 'Dedicar tempo semanal ao hobby e finalizar 3 peças ou criações autorais.',
+    next_15min_step: 'Listar os materiais básicos necessários ou agendar aula experimental.',
+    initial_steps: [
+      'Escolher atividade criativa (cerâmica, pintura ou fotografia)',
+      'Garantir materiais essenciais sem excessos',
+      'Reservar 1 hora livre por semana para criar sem cobrança',
+    ],
+  },
+  'cuidar das amizades': {
+    completion_criteria: 'Manter encontros presenciais ou conversas de qualidade com amigas queridas todo mês.',
+    next_15min_step: 'Enviar mensagem carinhosa para uma amiga sugerindo um café ou ligação.',
+    initial_steps: [
+      'Listar as amigas que quero manter ainda mais próximas',
+      'Marcar pelo menos um encontro leve por mês na agenda',
+      'Celebrar datas e conquistas com gestos simples',
+    ],
+  },
+  'tempo em família': {
+    completion_criteria: 'Realizar encontros ou almoços sem pressa em família pelo menos duas vezes por mês.',
+    next_15min_step: 'Combinar a data do próximo almoço ou café com quem eu amo.',
+    initial_steps: [
+      'Alinhar uma data mensal fixa para estar junto sem celular',
+      'Planejar cardápio ou passeio simples e afetivo',
+      'Guardar uma foto ou memória no diário ao final do encontro',
+    ],
+  },
+  'amor leve e recíproco': {
+    completion_criteria: 'Cultivar vínculo saudável pautado em respeito, diálogo aberto e tempo de qualidade.',
+    next_15min_step: 'Escrever no diário 3 valores inegociáveis para uma parceria madura.',
+    initial_steps: [
+      'Refletir sobre limites, expectativas e comunicação saudável',
+      'Criar momentos reais de escuta e presença leve',
+      'Rever com carinho o que traz paz e admiração mútua',
+    ],
+  },
+  'companhia de um pet': {
+    completion_criteria: 'Planejar custos, rotina e espaço para acolher o pet com cuidado e responsabilidade.',
+    next_15min_step: 'Simular custos mensais (ração, veterinário e vacinas) no orçamento.',
+    initial_steps: [
+      'Confirmar tempo diário para passeios e cuidados básicos',
+      'Adaptar a casa e separar itens iniciais essenciais',
+      'Pesquisar adoção responsável ou clínicas de confiança',
+    ],
+  },
+  'projeto autoral': {
+    completion_criteria: 'Colocar a primeira versão do projeto autoral no ar e conquistar os primeiros feedbacks.',
+    next_15min_step: 'Escrever em 5 linhas o propósito do projeto e quem ele vai ajudar.',
+    initial_steps: [
+      'Estruturar oferta, formato ou protótipo simples do projeto',
+      'Separar blocos semanais protegidos para execução',
+      'Compartilhar com pessoas de confiança e lançar primeira versão',
+    ],
+  },
+  'equilíbrio e limites': {
+    completion_criteria: 'Encerrar o expediente no horário combinado em 4 de cada 5 dias úteis no mês.',
+    next_15min_step: 'Definir o horário limite de trabalho e criar um lembrete de encerramento.',
+    initial_steps: [
+      'Silenciar notificações de trabalho fora do horário',
+      'Negociar prazos realistas e priorizar o essencial',
+      'Criar ritual simples para marcar a transição para o descanso',
+    ],
+  },
+  'paz financeira': {
+    completion_criteria: 'Mapear todas as pendências, negociar acordos viáveis e manter contas mensais em dia.',
+    next_15min_step: 'Listar saldos, faturas e vencimentos deste mês em um único lugar.',
+    initial_steps: [
+      'Organizar gastos fixos, variáveis e pendências prioritárias',
+      'Renegociar dívidas com parcelas que caibam no orçamento',
+      'Automatizar pagamentos e revisar o saldo toda semana',
+    ],
+  },
+  'nova fonte de renda': {
+    completion_criteria: 'Validar nova frente de ganhos e alcançar a primeira receita recorrente ou extra.',
+    next_15min_step: 'Listar 3 habilidades minhas que podem virar serviço, produto ou consultoria.',
+    initial_steps: [
+      'Definir uma oferta simples e preço justo inicial',
+      'Divulgar para rede próxima e contatos estratégicos',
+      'Separar parte da renda extra diretamente para reserva',
+    ],
+  },
+  'cantinho verde': {
+    completion_criteria: 'Montar um espaço iluminado com plantas bem cuidadas e rotina simples de rega.',
+    next_15min_step: 'Observar a luz natural do ambiente escolhido para selecionar plantas adequadas.',
+    initial_steps: [
+      'Escolher 3 espécies fáceis de cuidar para a luz da casa',
+      'Selecionar vasos com boa drenagem e substrato correto',
+      'Definir dias fixos na semana para rega e manutenção',
+    ],
+  },
+  'lar organizado': {
+    completion_criteria: 'Ambientes principais leves, destralhados e com rotina semanal prática de manutenção.',
+    next_15min_step: 'Escolher uma gaveta ou bancada pequena e organizar em 15 minutos.',
+    initial_steps: [
+      'Destralhar um cômodo por semana doando o que não usa',
+      'Definir lugar fixo para itens de uso diário',
+      'Estabelecer rotina rápida de 10 min para manter a ordem',
+    ],
+  },
+  'viagem solo': {
+    completion_criteria: 'Viagem planejada, hospedagem segura reservada e roteiro vivido com leveza.',
+    next_15min_step: 'Escolher 2 destinos que despertam paz e verificar melhor época do ano.',
+    initial_steps: [
+      'Definir orçamento total e datas disponíveis para a viagem',
+      'Reservar passagens e hospedagem bem localizada e segura',
+      'Montar roteiro flexível priorizando experiências favoritas',
+    ],
+  },
+  'temporada cultural': {
+    completion_criteria: 'Período de imersão definido, custos orçados, hospedagem reservada e cronograma pronto.',
+    next_15min_step: 'Definir país, duração ideal (ex.: 2 a 4 semanas) e objetivo da imersão.',
+    initial_steps: [
+      'Planejar orçamento de estadia, curso e passagens',
+      'Pesquisar documentação necessária e opções de alojamento',
+      'Montar rotina cultural com visitas, cursos e prática do idioma',
+    ],
+  },
+};
+
+export function buildGoalStarterFromItem(input: {
+  title: string;
+  category: GoalCategory;
+}): GoalStarterFromBoard {
+  const key = input.title.trim().toLowerCase();
+  if (GOAL_STARTERS_BY_TITLE[key]) {
+    return GOAL_STARTERS_BY_TITLE[key];
+  }
+
+  return {
+    completion_criteria: `Concluir "${input.title}" com clareza, constância e resultado visível na minha rotina.`,
+    next_15min_step: `Reservar 15 minutos hoje para anotar o primeiro passo concreto de "${input.title}".`,
+    initial_steps: [
+      `Clarificar o que preciso para avançar em "${input.title}"`,
+      'Separar um bloco fixo na agenda para começar esta semana',
+      'Revisar o progresso e celebrar a primeira entrega',
+    ],
+  };
+}
 
 export function pickSurpriseFromCurated(
   pool: CuratedLibraryItem[],

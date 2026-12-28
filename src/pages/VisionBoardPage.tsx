@@ -90,7 +90,12 @@ interface VisionBoardPageProps {
   ) => void;
   onUpdateItemLayout: (
     itemId: string,
-    layout: Partial<Pick<BoardItem, 'x' | 'y' | 'w' | 'h' | 'rotation' | 'z_index'>>,
+    layout: Partial<
+      Pick<
+        BoardItem,
+        'x' | 'y' | 'w' | 'h' | 'rotation' | 'z_index' | 'is_featured' | 'featured_restore'
+      >
+    >,
     switchToFreeform?: boolean,
   ) => void;
   onUpdateItemDetails: (
@@ -170,6 +175,7 @@ function createClientItemId(): string {
 interface ActiveDrag {
   mode: 'move' | 'resize';
   itemId: string;
+  pointerId: number;
   startClientX: number;
   startClientY: number;
   origX: number;
@@ -181,6 +187,13 @@ interface ActiveDrag {
   curW: number;
   curH: number;
 }
+
+const SIZE_CYCLE_STEPS = [
+  { key: 'medium', label: 'Médio', w: 30 },
+  { key: 'large', label: 'Grande', w: 40 },
+  { key: 'xlarge', label: 'Extra Grande', w: 50 },
+  { key: 'small', label: 'Pequeno', w: 20 },
+] as const;
 
 function formatTimeNow(): string {
   return new Intl.DateTimeFormat('pt-BR', {
@@ -352,6 +365,8 @@ export function VisionBoardPage({
     value
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[-_/]+/g, ' ')
+      .replace(/\s+/g, ' ')
       .toLowerCase()
       .trim();
 
@@ -672,7 +687,139 @@ export function VisionBoardPage({
     flashStatus(`Template "${TEMPLATES.find((t) => t.key === template)?.label}" aplicado.`);
   };
 
-  /* ---------- Pointer Drag & Resize ---------- */
+  /* ---------- Pointer Drag, Resize & Size Cycle ---------- */
+
+  const isStructuredTemplate =
+    board.template === 'grid' ||
+    board.template === 'editorial' ||
+    board.template === 'focus';
+
+  const getResizeBounds = (origW: number, origH: number, origX: number, origY: number) => {
+    const stageRect = stageRef.current?.getBoundingClientRect();
+    const stageW = stageRect?.width || 800;
+
+    // Safe pixel bounds on desktop (140px - 480px) while keeping mobile cards usable
+    const minPxW = 140;
+    const maxPxW = 480;
+    const minWPct =
+      stageW >= 560 ? Math.max(16, Math.min(28, (minPxW / stageW) * 100)) : 16;
+    const maxWPct =
+      stageW >= 800
+        ? Math.max(46, Math.min(80, (maxPxW / stageW) * 100))
+        : Math.max(54, Math.min(82, (maxPxW / stageW) * 100));
+
+    const minScale = Math.max(0.6, minWPct / Math.max(1, origW), 14 / Math.max(1, origH));
+    const maxScaleByStage = Math.min(
+      (100 - origX) / Math.max(1, origW),
+      (100 - origY) / Math.max(1, origH),
+      maxWPct / Math.max(1, origW),
+      84 / Math.max(1, origH),
+    );
+    const maxScale = Math.max(minScale, Math.min(1.8, maxScaleByStage));
+    return { minScale, maxScale, minWPct, maxWPct };
+  };
+
+  const handleToggleFeatured = (item: BoardItem) => {
+    if (item.locked) {
+      flashStatus('Camada travada. Destrave para expandir ou restaurar.');
+      return;
+    }
+    recordHistorySnapshot();
+    if (item.is_featured && item.featured_restore) {
+      onUpdateItemLayout(
+        item.id,
+        {
+          x: item.featured_restore.x,
+          y: item.featured_restore.y,
+          w: item.featured_restore.w,
+          h: item.featured_restore.h,
+          z_index: item.featured_restore.z_index,
+          is_featured: false,
+          featured_restore: undefined,
+        },
+        false,
+      );
+      flashStatus(`"${item.title}" restaurado ao tamanho do estilo.`);
+      return;
+    }
+
+    const maxZ = items.reduce((acc, curr) => Math.max(acc, curr.z_index || 1), 1);
+    const aspect = item.w / Math.max(1, item.h);
+    const targetW = Math.min(68, Math.max(item.w * 1.45, 56));
+    let targetH = targetW / Math.max(0.45, aspect);
+    if (targetH > 74) {
+      targetH = 74;
+    }
+    const targetX = Math.max(4, Math.min(100 - targetW - 4, (100 - targetW) / 2));
+    const targetY = Math.max(8, Math.min(100 - targetH - 4, (100 - targetH) / 2));
+
+    onUpdateItemLayout(
+      item.id,
+      {
+        x: Number(targetX.toFixed(2)),
+        y: Number(targetY.toFixed(2)),
+        w: Number(targetW.toFixed(2)),
+        h: Number(targetH.toFixed(2)),
+        z_index: maxZ + 2,
+        is_featured: true,
+        featured_restore: {
+          x: item.x,
+          y: item.y,
+          w: item.w,
+          h: item.h,
+          z_index: item.z_index || 1,
+        },
+      },
+      false,
+    );
+    flashStatus(`"${item.title}" em destaque. Toque novamente para restaurar.`);
+  };
+
+  const handleCycleCardSize = (item: BoardItem) => {
+    if (item.locked) {
+      flashStatus('Camada travada. Destrave para redimensionar.');
+      return;
+    }
+    const currW = item.w;
+    // Cycle: Médio (30) -> Grande (40) -> Extra Grande (50) -> Pequeno (20) -> Médio (30)
+    let nextStep: (typeof SIZE_CYCLE_STEPS)[number];
+    if (currW < 25) {
+      nextStep = SIZE_CYCLE_STEPS[0]; // Pequeno -> Médio
+    } else if (currW < 35) {
+      nextStep = SIZE_CYCLE_STEPS[1]; // Médio -> Grande
+    } else if (currW < 45) {
+      nextStep = SIZE_CYCLE_STEPS[2]; // Grande -> Extra Grande
+    } else {
+      nextStep = SIZE_CYCLE_STEPS[3]; // Extra Grande -> Pequeno
+    }
+
+    const aspect = item.w / Math.max(1, item.h);
+    let nextW: number = nextStep.w;
+    let nextH = nextW / Math.max(0.45, aspect);
+    if (nextH > 82) {
+      nextH = 82;
+      nextW = Math.max(16, Math.min(82, nextH * aspect));
+    }
+    if (nextH < 14) {
+      nextH = 14;
+      nextW = Math.max(16, Math.min(82, nextH * aspect));
+    }
+    const nextX = Math.max(0, Math.min(100 - nextW, item.x));
+    const nextY = Math.max(0, Math.min(100 - nextH, item.y));
+
+    recordHistorySnapshot();
+    onUpdateItemLayout(
+      item.id,
+      {
+        x: Number(nextX.toFixed(2)),
+        y: Number(nextY.toFixed(2)),
+        w: Number(nextW.toFixed(2)),
+        h: Number(nextH.toFixed(2)),
+      },
+      false,
+    );
+    flashStatus(`Tamanho: ${nextStep.label}.`);
+  };
 
   const startPointerInteraction = (
     event: ReactPointerEvent,
@@ -680,16 +827,27 @@ export function VisionBoardPage({
     mode: 'move' | 'resize',
   ) => {
     event.stopPropagation();
+    if (mode === 'resize') {
+      event.preventDefault();
+    }
     setSelectedId(item.id);
     if (item.locked) {
       flashStatus('Camada travada. Destrave para mover ou redimensionar.');
       return;
     }
-    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+
+    // Capture on stageRef so pointermove/pointerup fire reliably even outside the button
+    try {
+      stageRef.current?.setPointerCapture(event.pointerId);
+    } catch {
+      // fallback se o ambiente não suportar capture no elemento
+    }
+
     onBringToFront(item.id);
     setDrag({
       mode,
       itemId: item.id,
+      pointerId: event.pointerId,
       startClientX: event.clientX,
       startClientY: event.clientY,
       origX: item.x,
@@ -704,7 +862,7 @@ export function VisionBoardPage({
   };
 
   const handlePointerMove = (event: ReactPointerEvent) => {
-    if (!drag || !stageRef.current) return;
+    if (!drag || !stageRef.current || event.pointerId !== drag.pointerId) return;
     const rect = stageRef.current.getBoundingClientRect();
     if (rect.width === 0 || rect.height === 0) return;
 
@@ -715,52 +873,133 @@ export function VisionBoardPage({
       const nextX = Math.max(0, Math.min(100 - drag.origW, drag.origX + dxPct));
       const nextY = Math.max(0, Math.min(100 - drag.origH, drag.origY + dyPct));
       setDrag((prev) => (prev ? { ...prev, curX: nextX, curY: nextY } : null));
-    } else {
-      const nextW = Math.max(16, Math.min(100 - drag.origX, drag.origW + dxPct));
-      const nextH = Math.max(16, Math.min(100 - drag.origY, drag.origH + dyPct));
+    } else if (!isStructuredTemplate) {
+      // Proportional diagonal resize tracking dominant axis smoothly
+      const relX = dxPct / Math.max(1, drag.origW);
+      const relY = dyPct / Math.max(1, drag.origH);
+      const relDelta = Math.abs(relX) >= Math.abs(relY) ? relX : relY;
+      const rawScale = 1 + relDelta;
+      const { minScale, maxScale } = getResizeBounds(
+        drag.origW,
+        drag.origH,
+        drag.origX,
+        drag.origY,
+      );
+      const nextScale = Math.max(minScale, Math.min(maxScale, rawScale));
+      const nextW = drag.origW * nextScale;
+      const nextH = drag.origH * nextScale;
       setDrag((prev) => (prev ? { ...prev, curW: nextW, curH: nextH } : null));
     }
   };
 
   const handlePointerUp = (event: ReactPointerEvent) => {
-    if (!drag) return;
+    if (!drag || event.pointerId !== drag.pointerId) return;
     try {
-      (event.currentTarget as HTMLElement).releasePointerCapture(event.pointerId);
+      stageRef.current?.releasePointerCapture(event.pointerId);
     } catch {
       // ignora se já liberado
     }
 
+    const totalDistPx = Math.hypot(
+      event.clientX - drag.startClientX,
+      event.clientY - drag.startClientY,
+    );
+    const targetItem = items.find((i) => i.id === drag.itemId);
+    const mode = drag.mode;
+    const finalX = drag.curX;
+    const finalY = drag.curY;
+    const finalW = drag.curW;
+    const finalH = drag.curH;
+    const origX = drag.origX;
+    const origY = drag.origY;
+    const origW = drag.origW;
+    const origH = drag.origH;
+    setDrag(null);
+
+    if (!targetItem) return;
+
+    if (mode === 'resize') {
+      if (isStructuredTemplate) {
+        // In structured modes (Foco, Grade, Editorial), toggle spotlight highlight cleanly
+        handleToggleFeatured(targetItem);
+        return;
+      }
+
+      if (totalDistPx <= 4) {
+        // Quick click / single tap cycles: Médio -> Grande -> Extra Grande -> Pequeno -> Médio
+        handleCycleCardSize(targetItem);
+        return;
+      }
+
+      const resized =
+        Math.abs(finalW - origW) > 0.25 || Math.abs(finalH - origH) > 0.25;
+      if (resized) {
+        recordHistorySnapshot();
+        onUpdateItemLayout(
+          targetItem.id,
+          {
+            x: Number(finalX.toFixed(2)),
+            y: Number(finalY.toFixed(2)),
+            w: Number(finalW.toFixed(2)),
+            h: Number(finalH.toFixed(2)),
+          },
+          false,
+        );
+        flashStatus('Tamanho ajustado.');
+      }
+      return;
+    }
+
     const moved =
-      Math.abs(drag.curX - drag.origX) > 0.3 ||
-      Math.abs(drag.curY - drag.origY) > 0.3 ||
-      Math.abs(drag.curW - drag.origW) > 0.3 ||
-      Math.abs(drag.curH - drag.origH) > 0.3;
+      Math.abs(finalX - origX) > 0.3 || Math.abs(finalY - origY) > 0.3;
 
     if (moved) {
       recordHistorySnapshot();
       onUpdateItemLayout(
-        drag.itemId,
+        targetItem.id,
         {
-          x: Number(drag.curX.toFixed(2)),
-          y: Number(drag.curY.toFixed(2)),
-          w: Number(drag.curW.toFixed(2)),
-          h: Number(drag.curH.toFixed(2)),
+          x: Number(finalX.toFixed(2)),
+          y: Number(finalY.toFixed(2)),
+          w: Number(finalW.toFixed(2)),
+          h: Number(finalH.toFixed(2)),
+          is_featured: false,
+          featured_restore: undefined,
         },
-        true,
+        isStructuredTemplate,
       );
     }
-    setDrag(null);
   };
 
   const handleStepResize = (item: BoardItem, delta: number) => {
     if (item.locked) return;
+    if (isStructuredTemplate) {
+      handleToggleFeatured(item);
+      return;
+    }
     recordHistorySnapshot();
-    const nextW = Math.max(16, Math.min(100 - item.x, item.w + delta));
-    const nextH = Math.max(16, Math.min(100 - item.y, item.h + delta));
+    const aspect = item.w / Math.max(1, item.h);
+    const { minWPct, maxWPct } = getResizeBounds(item.w, item.h, item.x, item.y);
+    let nextW = Math.max(minWPct, Math.min(maxWPct, 100 - item.x, item.w + delta));
+    let nextH = nextW / Math.max(0.45, aspect);
+    if (nextH < 14) {
+      nextH = 14;
+      nextW = Math.max(16, Math.min(100 - item.x, nextH * aspect));
+    }
+    if (nextH > 84) {
+      nextH = 84;
+      nextW = Math.max(16, Math.min(100 - item.x, nextH * aspect));
+    }
+    const nextX = Math.max(0, Math.min(100 - nextW, item.x));
+    const nextY = Math.max(0, Math.min(100 - nextH, item.y));
     onUpdateItemLayout(
       item.id,
-      { w: Number(nextW.toFixed(1)), h: Number(nextH.toFixed(1)) },
-      true,
+      {
+        x: Number(nextX.toFixed(2)),
+        y: Number(nextY.toFixed(2)),
+        w: Number(nextW.toFixed(2)),
+        h: Number(nextH.toFixed(2)),
+      },
+      false,
     );
   };
 
@@ -1200,7 +1439,7 @@ export function VisionBoardPage({
                     width: `${widthPct}%`,
                     height: `${heightPct}%`,
                     transform: `rotate(${rotationDeg}deg)`,
-                    zIndex: isSelected ? 60 : item.z_index || 1,
+                    zIndex: isSelected || item.is_featured ? 60 : item.z_index || 1,
                     backgroundColor: isScrapbookCut
                       ? 'transparent'
                       : isPolaroid
@@ -1212,7 +1451,9 @@ export function VisionBoardPage({
                         : SCRAPBOOK_DROP_SHADOW
                       : undefined,
                   }}
-                  className={`absolute flex flex-col transition-all ${
+                  className={`absolute flex flex-col ${
+                    isDraggingThis ? 'transition-none' : 'transition-all duration-200'
+                  } ${
                     isLocked ? 'cursor-default' : 'cursor-grab active:cursor-grabbing'
                   } ${
                     isScrapbookCut
@@ -1225,7 +1466,7 @@ export function VisionBoardPage({
                   } ${
                     isScrapbookCut
                       ? ''
-                      : isSelected
+                      : isSelected || item.is_featured
                         ? 'ring-2 ring-[#B98283] shadow-[0_18px_36px_-12px_rgba(56,51,49,0.28)]'
                         : 'shadow-[0_8px_22px_-8px_rgba(56,51,49,0.18)] border border-[#E5D8D3]/90 hover:ring-1 hover:ring-[#B98283]/60'
                   }`}
@@ -1363,14 +1604,38 @@ export function VisionBoardPage({
                     </div>
                   )}
 
+                  {/* Resize / Expand handle placed OUTSIDE clip-path wrapper with high z-index */}
                   {isSelected && !isLocked && (
                     <button
                       type="button"
-                      aria-label={`Redimensionar ${item.title}`}
+                      aria-label={
+                        isStructuredTemplate
+                          ? item.is_featured
+                            ? `Restaurar tamanho de ${item.title}`
+                            : `Expandir destaque de ${item.title}`
+                          : `Redimensionar ${item.title} (arraste ou toque para alternar tamanho)`
+                      }
+                      title={
+                        isStructuredTemplate
+                          ? item.is_featured
+                            ? 'Toque para restaurar ao estilo'
+                            : 'Toque para destacar/expandir'
+                          : 'Arraste para redimensionar ou toque para alternar tamanho'
+                      }
                       onPointerDown={(e) => startPointerInteraction(e, item, 'resize')}
-                      className="absolute bottom-1 right-1 w-7 h-7 rounded-[8px] bg-[#FFFFFF]/95 border border-[#B98283]/70 text-[#B98283] flex items-center justify-center cursor-nwse-resize shadow-sm touch-none"
+                      onMouseDown={(e) => {
+                        e.stopPropagation();
+                        e.preventDefault();
+                      }}
+                      onTouchStart={(e) => {
+                        e.stopPropagation();
+                      }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                      }}
+                      className="absolute bottom-0.5 right-0.5 z-40 w-8 h-8 rounded-[9px] bg-[#FFFFFF] border-2 border-[#B98283]/85 text-[#B98283] hover:bg-[#FAF6F2] hover:text-[#965F61] active:scale-95 flex items-center justify-center cursor-nwse-resize shadow-md touch-none pointer-events-auto transition-transform"
                     >
-                      <MoveDiagonal2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      <MoveDiagonal2 className="w-4 h-4 pointer-events-none" aria-hidden="true" />
                     </button>
                   )}
                 </div>
@@ -1667,7 +1932,7 @@ export function VisionBoardPage({
                 type="search"
                 value={librarySearch}
                 onChange={(e) => setLibrarySearch(e.target.value)}
-                placeholder="Buscar: Paris, concurso, Serasa, passaporte, saúde..."
+                placeholder="Buscar: terapia, rotina fitness, amigas, carro, Paris, check-up..."
                 aria-label="Buscar inspirações na Biblioteca Curada"
                 className="w-full min-h-[42px] rounded-[12px] border border-[#E5D8D3] bg-[#FAF6F2] focus:bg-[#FFFFFF] pl-10 pr-10 text-sm text-[#383331] placeholder:text-[#80636A]/70 transition-colors"
               />

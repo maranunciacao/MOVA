@@ -3,6 +3,7 @@ import { ENABLE_PREMIUM_PAYWALL } from './config/appConfig';
 import { AppShell } from './components/AppShell';
 import { PaywallModal } from './components/PaywallModal';
 import { ShareModal } from './components/ShareModal';
+import { buildGoalStarterFromItem } from './data/curatedLibrary';
 import { AuthPage } from './pages/AuthPage';
 import { DiaryPage } from './pages/DiaryPage';
 import { GoalsPage } from './pages/GoalsPage';
@@ -192,16 +193,23 @@ export default function App() {
       return false;
     }
 
+    const starter = buildGoalStarterFromItem({
+      title: item.title,
+      category: item.category,
+    });
+
     setDb((prev) =>
       addGoal(prev, {
         category: item.category,
         title: item.title,
         description: item.content || `Inspiração vinda do Vision Board "${primaryBoard.title}".`,
+        completion_criteria: starter.completion_criteria,
+        next_15min_step: starter.next_15min_step,
         priority: 'medium',
         target_date: `${activeUser.focus_year}-12-15`,
         board_item_id: item.id,
         is_private: Boolean(item.is_private),
-        initial_steps: ['Definir o primeiro passo prático para esta meta'],
+        initial_steps: starter.initial_steps,
       }),
     );
     return true;

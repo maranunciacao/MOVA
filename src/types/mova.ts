@@ -92,6 +92,14 @@ export interface BoardItem {
   ai_prompt?: string | null;
   locked?: boolean;
   is_private?: boolean;
+  is_featured?: boolean;
+  featured_restore?: {
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+    z_index: number;
+  };
   position_order: number;
   aspect: 'portrait' | 'landscape' | 'square';
   x: number;

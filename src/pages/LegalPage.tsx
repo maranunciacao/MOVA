@@ -97,11 +97,17 @@ export function LegalPage({
                   1. Responsável e canal de contato
                 </h2>
                 <p className="text-[15px] text-[#383331]/90 leading-relaxed">
-                  O aplicativo <strong>{APP_META.name}</strong> é operado por{' '}
-                  <strong>{APP_META.responsibleName}</strong>. Para dúvidas, solicitações ou
-                  exercício de direitos previstos na Lei Geral de Proteção de Dados (Lei nº
-                  13.709/2018 — LGPD), entre em contato com o encarregado de dados pelo e-mail:{' '}
-                  <strong>{APP_META.supportEmail}</strong>.
+                  O aplicativo <strong>{APP_META.name}</strong> é desenvolvido e operado de forma
+                  independente por <strong>{APP_META.responsibleName}</strong>. Para dúvidas,
+                  suporte técnico ou solicitações relacionadas à Lei Geral de Proteção de Dados (Lei
+                  nº 13.709/2018 — LGPD), entre em contato pelo e-mail:{' '}
+                  <a
+                    href={`mailto:${APP_META.supportEmail}`}
+                    className="font-semibold text-[#965F61] underline underline-offset-4 hover:text-[#383331]"
+                  >
+                    {APP_META.supportEmail}
+                  </a>
+                  .
                 </p>
               </section>
 
@@ -179,7 +185,14 @@ export function LegalPage({
                   </li>
                   <li>
                     <strong>Canal de atendimento:</strong> dúvidas adicionais podem ser enviadas
-                    para <strong>{APP_META.supportEmail}</strong>.
+                    para{' '}
+                    <a
+                      href={`mailto:${APP_META.supportEmail}`}
+                      className="font-semibold text-[#965F61] underline underline-offset-4 hover:text-[#383331]"
+                    >
+                      {APP_META.supportEmail}
+                    </a>
+                    .
                   </li>
                 </ul>
               </section>
@@ -287,9 +300,17 @@ export function LegalPage({
                   6. Suporte e contato
                 </h2>
                 <p className="text-[15px] text-[#383331]/90 leading-relaxed">
-                  Para dúvidas sobre estes Termos de Uso, suporte técnico ou solicitações legais,
-                  fale com <strong>{APP_META.responsibleName}</strong> pelo e-mail:{' '}
-                  <strong>{APP_META.supportEmail}</strong>.
+                  O aplicativo <strong>{APP_META.name}</strong> é desenvolvido e operado de forma
+                  independente por <strong>{APP_META.responsibleName}</strong>. Para dúvidas,
+                  suporte técnico ou solicitações relacionadas à Lei Geral de Proteção de Dados (Lei
+                  nº 13.709/2018 — LGPD), entre em contato pelo e-mail:{' '}
+                  <a
+                    href={`mailto:${APP_META.supportEmail}`}
+                    className="font-semibold text-[#965F61] underline underline-offset-4 hover:text-[#383331]"
+                  >
+                    {APP_META.supportEmail}
+                  </a>
+                  .
                 </p>
               </section>
             </>
@@ -298,10 +319,17 @@ export function LegalPage({
 
         <footer className="text-center text-xs text-[#80636A] space-y-1 pb-4">
           <p>
-            {APP_META.name} · Responsável: {APP_META.responsibleName}
+            {APP_META.name} · Responsável: {APP_META.responsibleName}, {APP_META.responsibleRole}
           </p>
           <p>
-            Contato: {APP_META.supportEmail} · {APP_META.legalUpdatedAt}
+            Contato:{' '}
+            <a
+              href={`mailto:${APP_META.supportEmail}`}
+              className="text-[#965F61] underline underline-offset-4 hover:text-[#383331]"
+            >
+              {APP_META.supportEmail}
+            </a>{' '}
+            · {APP_META.legalUpdatedAt}
           </p>
         </footer>
       </div>

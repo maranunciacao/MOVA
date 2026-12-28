@@ -10,6 +10,7 @@ export const APP_META = {
   name: 'MOVA',
   version: '1.0',
   legalUpdatedAt: 'Dezembro de 2026',
-  responsibleName: '[SEU NOME COMPLETO OU RAZÃO SOCIAL/CNPJ]',
-  supportEmail: '[SEU E-MAIL DE SUPORTE]',
+  responsibleName: 'Marcela Anunciação de Souza',
+  responsibleRole: 'desenvolvedora independente',
+  supportEmail: 'contato.movaapp@gmail.com',
 } as const;

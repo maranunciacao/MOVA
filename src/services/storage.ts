@@ -965,6 +965,7 @@ export interface CreateBoardItemInput {
   image_url?: string | null;
   fallback_url?: string | null;
   ai_prompt?: string | null;
+  source_library_id?: string | null;
   locked?: boolean;
   is_private?: boolean;
   aspect?: 'portrait' | 'landscape' | 'square';
@@ -1015,6 +1016,7 @@ export function addBoardItem(db: MovaDatabase, input: CreateBoardItemInput): Mov
     image_url: input.image_url?.trim() || null,
     fallback_url: input.fallback_url?.trim() || null,
     ai_prompt: input.ai_prompt?.trim() || null,
+    source_library_id: input.source_library_id?.trim() || null,
     locked: Boolean(input.locked),
     is_private: Boolean(input.is_private),
     position_order: nextIndex,
@@ -1087,6 +1089,7 @@ export function addBoardItemsBatch(
       image_url: input.image_url?.trim() || null,
       fallback_url: input.fallback_url?.trim() || null,
       ai_prompt: input.ai_prompt?.trim() || null,
+      source_library_id: input.source_library_id?.trim() || null,
       locked: Boolean(input.locked),
       is_private: Boolean(input.is_private),
       position_order: baseItems.length + idx,

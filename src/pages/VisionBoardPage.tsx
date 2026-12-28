@@ -8,7 +8,9 @@ import {
 } from 'react';
 import {
   ArrowDownToLine,
+  ArrowRight,
   ArrowUpToLine,
+  Check,
   Copy,
   Download,
   Eye,
@@ -233,7 +235,10 @@ export function VisionBoardPage({
   const favoriteIds = db.favorite_item_ids ?? [];
 
   const stageRef = useRef<HTMLDivElement>(null);
+  const librarySectionRef = useRef<HTMLElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const toastTimerRef = useRef<number | null>(null);
+  const addedTimersRef = useRef<Record<string, number>>({});
 
   const [selectedId, setSelectedId] = useState<string | null>(initialSelectedItemId);
   const [drag, setDrag] = useState<ActiveDrag | null>(null);
@@ -263,6 +268,47 @@ export function VisionBoardPage({
   const [libraryFilter, setLibraryFilter] = useState<CuratedFilterKey>('Todas');
   const [onlyFavorites, setOnlyFavorites] = useState(false);
   const [librarySearch, setLibrarySearch] = useState('');
+  const [recentlyAddedIds, setRecentlyAddedIds] = useState<Record<string, boolean>>({});
+  const [duplicatePopoverId, setDuplicatePopoverId] = useState<string | null>(null);
+  const [lastAddedInfo, setLastAddedInfo] = useState<{
+    title: string;
+    boardItemId?: string;
+    boardId: string;
+  } | null>(null);
+  const [isLibraryInView, setIsLibraryInView] = useState(false);
+
+  // Close duplicate popover when filters or search change
+  useEffect(() => {
+    setDuplicatePopoverId(null);
+  }, [libraryFilter, onlyFavorites, librarySearch, board.id]);
+
+  // Clear pending timers on unmount
+  useEffect(() => {
+    const timers = addedTimersRef.current;
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+      Object.values(timers).forEach((timerId) => window.clearTimeout(timerId));
+    };
+  }, []);
+
+  // Track when user is browsing the Curated Library for the floating summary bar
+  useEffect(() => {
+    const el = librarySectionRef.current;
+    if (!showLibrary || !el || typeof IntersectionObserver === 'undefined') {
+      setIsLibraryInView(false);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setIsLibraryInView(entry.isIntersecting);
+      },
+      { threshold: 0.05, rootMargin: '0px 0px -80px 0px' },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [showLibrary]);
 
   useEffect(() => {
     setDraftTitle(board.title);
@@ -287,6 +333,7 @@ export function VisionBoardPage({
     setHistoryFuture((prev) => [cloneItems(items), ...prev.slice(0, 24)]);
     setHistoryPast((prev) => prev.slice(0, -1));
     onRestoreBoardItems(board.id, cloneItems(previous));
+    setLastAddedInfo(null);
     flashStatus('Ação desfeita.');
   };
 
@@ -316,7 +363,12 @@ export function VisionBoardPage({
   const [formError, setFormError] = useState('');
 
   const [statusMessage, setStatusMessage] = useState('');
-  const [toast, setToast] = useState<{ text: string; canUndo?: boolean } | null>(null);
+  const [toast, setToast] = useState<{
+    text: string;
+    canUndo?: boolean;
+    focusItemId?: string;
+    showBoardAction?: boolean;
+  } | null>(null);
   const [phraseSuggestionIdx, setPhraseSuggestionIdx] = useState(0);
   const [convertedGoalNotice, setConvertedGoalNotice] = useState(false);
   const [isDragOverStage, setIsDragOverStage] = useState(false);
@@ -330,6 +382,11 @@ export function VisionBoardPage({
       const target = event.target as HTMLElement | null;
       const tag = target?.tagName?.toLowerCase();
       if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable) {
+        return;
+      }
+
+      if (event.key === 'Escape' && duplicatePopoverId) {
+        setDuplicatePopoverId(null);
         return;
       }
 
@@ -397,12 +454,80 @@ export function VisionBoardPage({
     }, 3500);
   };
 
-  const showToast = (text: string, canUndo = false) => {
-    setToast({ text, canUndo });
-    window.setTimeout(() => {
+  const showToast = (
+    text: string,
+    options?: boolean | { canUndo?: boolean; focusItemId?: string; showBoardAction?: boolean },
+  ) => {
+    const resolved =
+      typeof options === 'boolean'
+        ? { canUndo: options }
+        : {
+            canUndo: Boolean(options?.canUndo),
+            focusItemId: options?.focusItemId,
+            showBoardAction: Boolean(options?.showBoardAction),
+          };
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    setToast({ text, ...resolved });
+    toastTimerRef.current = window.setTimeout(() => {
       setToast((curr) => (curr?.text === text ? null : curr));
-    }, 4200);
+      toastTimerRef.current = null;
+    }, 4500);
   };
+
+  const scrollToVisionBoard = (focusItemId?: string) => {
+    if (focusItemId) {
+      setSelectedId(focusItemId);
+    }
+    window.setTimeout(() => {
+      stageRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 40);
+  };
+
+  const markRecentlyAdded = (libIds: string[]) => {
+    if (libIds.length === 0) return;
+    setRecentlyAddedIds((prev) => {
+      const next = { ...prev };
+      libIds.forEach((id) => {
+        next[id] = true;
+      });
+      return next;
+    });
+    libIds.forEach((id) => {
+      const existingTimer = addedTimersRef.current[id];
+      if (existingTimer) window.clearTimeout(existingTimer);
+      addedTimersRef.current[id] = window.setTimeout(() => {
+        setRecentlyAddedIds((prev) => {
+          if (!prev[id]) return prev;
+          const next = { ...prev };
+          delete next[id];
+          return next;
+        });
+        delete addedTimersRef.current[id];
+      }, 1800);
+    });
+  };
+
+  // Match active board items back to their origin in the Curated Library
+  const libraryMatchesById = new Map<string, BoardItem[]>();
+  const urlToLibraryId = new Map<string, string>();
+  CURATED_LIBRARY.forEach((entry) => {
+    if (entry.photoUrl) urlToLibraryId.set(entry.photoUrl, entry.id);
+  });
+  items.forEach((boardItem) => {
+    const matchedLibId =
+      boardItem.source_library_id ||
+      (boardItem.image_url ? urlToLibraryId.get(boardItem.image_url) : undefined);
+    if (!matchedLibId) return;
+    const list = libraryMatchesById.get(matchedLibId);
+    if (list) {
+      list.push(boardItem);
+    } else {
+      libraryMatchesById.set(matchedLibId, [boardItem]);
+    }
+  });
+  const presentLibraryIds = new Set<string>(libraryMatchesById.keys());
 
   const openModal = (type: BoardItemType) => {
     setModalMode(type);
@@ -459,14 +584,17 @@ export function VisionBoardPage({
   const handleInsertFromLibrary = (
     libItem: CuratedLibraryItem,
     dropPos?: { x: number; y: number },
+    isCopy = false,
   ) => {
     recordHistorySnapshot();
+    const newItemId = createClientItemId();
     const isCollageBoard =
       board.template === 'scrapbook' || board.template === 'freeform';
     const gentleAngle = isCollageBoard
       ? getScrapbookVariant(libItem.id).tiltDeg
       : Math.round((Math.random() - 0.5) * 4);
     onAddItem({
+      id: newItemId,
       type: libItem.type,
       frame:
         libItem.frame ??
@@ -481,6 +609,7 @@ export function VisionBoardPage({
       image_url: libItem.photoUrl ?? libItem.image_url ?? null,
       fallback_url: libItem.fallbackUrl ?? null,
       ai_prompt: libItem.aiPrompt ?? null,
+      source_library_id: libItem.id,
       is_private: Boolean(libItem.isSensitive),
       aspect: libItem.type === 'image' ? 'landscape' : 'square',
       card_bg: isCollageBoard ? SCRAPBOOK_PAPER_BG : libItem.card_bg,
@@ -488,11 +617,48 @@ export function VisionBoardPage({
       x: dropPos?.x,
       y: dropPos?.y,
     });
-    flashStatus(
-      libItem.isSensitive
-        ? `"${libItem.title}" colado como conteúdo privado.`
-        : `"${libItem.title}" colado no Vision Board.`,
-    );
+    markRecentlyAdded([libItem.id]);
+    setDuplicatePopoverId(null);
+    setLastAddedInfo({ title: libItem.title, boardItemId: newItemId, boardId: board.id });
+    const noticeText = isCopy
+      ? `Cópia de "${libItem.title}" adicionada.`
+      : libItem.isSensitive
+        ? `"${libItem.title}" adicionado como privado.`
+        : `"${libItem.title}" adicionado ao Vision Board.`;
+    flashStatus(noticeText);
+    showToast(noticeText, {
+      canUndo: true,
+      focusItemId: newItemId,
+      showBoardAction: true,
+    });
+  };
+
+  const handleLibraryCardClick = (libItem: CuratedLibraryItem) => {
+    const matches = libraryMatchesById.get(libItem.id) ?? [];
+    if (matches.length > 0) {
+      setDuplicatePopoverId((curr) => (curr === libItem.id ? null : libItem.id));
+      return;
+    }
+    handleInsertFromLibrary(libItem);
+  };
+
+  const handleRemoveLibraryMatch = (libItem: CuratedLibraryItem) => {
+    const matches = libraryMatchesById.get(libItem.id) ?? [];
+    if (matches.length === 0) return;
+    const unlockedMatches = matches.filter((m) => !m.locked);
+    const target = unlockedMatches[unlockedMatches.length - 1];
+    if (!target) {
+      flashStatus('Este item está travado no Vision Board. Destrave para remover.');
+      setDuplicatePopoverId(null);
+      return;
+    }
+    recordHistorySnapshot();
+    onDeleteItem(target.id);
+    if (selectedId === target.id) setSelectedId(null);
+    setDuplicatePopoverId(null);
+    const msg = `"${libItem.title}" removido do Vision Board.`;
+    flashStatus(msg);
+    showToast(msg, { canUndo: true });
   };
 
   const handleStageDragOver = (event: React.DragEvent<HTMLDivElement>) => {
@@ -519,7 +685,7 @@ export function VisionBoardPage({
   const handleSurpriseDraw = (useFilterPool = false) => {
     recordHistorySnapshot();
     const pool = useFilterPool && filteredLibrary.length > 0 ? filteredLibrary : CURATED_LIBRARY;
-    const picked = pickSurpriseFromCurated(pool, 3, 6);
+    const picked = pickSurpriseFromCurated(pool, 3, 6, presentLibraryIds);
     const inputs: CreateBoardItemInput[] = picked.map((item, idx) => ({
       type: item.type,
       frame: item.frame ?? 'polaroid',
@@ -529,6 +695,7 @@ export function VisionBoardPage({
       image_url: item.photoUrl ?? item.image_url ?? null,
       fallback_url: item.fallbackUrl ?? null,
       ai_prompt: item.aiPrompt ?? null,
+      source_library_id: item.id,
       is_private: Boolean(item.isSensitive),
       aspect: 'landscape',
       card_bg: item.card_bg,
@@ -536,7 +703,15 @@ export function VisionBoardPage({
     }));
     const shouldReplace = items.length === 0;
     onAddItemsBatch(inputs, 'scrapbook', shouldReplace);
-    flashStatus(`${inputs.length} inspirações sorteadas para o seu Vision Board.`);
+    markRecentlyAdded(picked.map((item) => item.id));
+    setDuplicatePopoverId(null);
+    setLastAddedInfo({
+      title: `${inputs.length} inspirações`,
+      boardId: board.id,
+    });
+    const msg = `${inputs.length} inspirações sorteadas para o Vision Board.`;
+    flashStatus(msg);
+    showToast(msg, { canUndo: true, showBoardAction: true });
   };
 
   const handleFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -1010,8 +1185,10 @@ export function VisionBoardPage({
 
   const sortedItems = [...items].sort((a, b) => (a.z_index || 1) - (b.z_index || 1));
 
+  const showLibrarySummaryBar = showLibrary && isLibraryInView && !selectedItem;
+
   return (
-    <div className="p-6 lg:p-10 animate-mova-in space-y-6">
+    <div className={`p-6 lg:p-10 animate-mova-in space-y-6 ${showLibrary ? 'pb-28 lg:pb-24' : ''}`}>
       {/* Multi-Board Switcher Bar */}
       <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1">
         {db.vision_boards.map((b) => {
@@ -1891,6 +2068,7 @@ export function VisionBoardPage({
       {/* Curated Inspiration Library */}
       {showLibrary && (
         <section
+          ref={librarySectionRef}
           aria-labelledby="inspiration-library-heading"
           className="mova-card p-6 sm:p-7 space-y-5"
         >
@@ -2026,6 +2204,13 @@ export function VisionBoardPage({
               {filteredLibrary.map((libItem) => {
                 const isFav = favoriteIds.includes(libItem.id);
                 const cutVariant = getScrapbookVariant(libItem.id);
+                const matchingItems = libraryMatchesById.get(libItem.id) ?? [];
+                const boardCount = matchingItems.length;
+                const isOnBoard = boardCount > 0;
+                const isJustAdded = Boolean(recentlyAddedIds[libItem.id]);
+                const isPopoverOpen = duplicatePopoverId === libItem.id;
+                const latestMatch = matchingItems[matchingItems.length - 1];
+
                 return (
                   <div
                     key={libItem.id}
@@ -2034,8 +2219,15 @@ export function VisionBoardPage({
                       e.dataTransfer.setData('application/x-mova-lib-id', libItem.id);
                       e.dataTransfer.effectAllowed = 'copy';
                     }}
-                    className="group relative text-left flex flex-col"
+                    className={`group relative text-left flex flex-col rounded-[16px] p-1.5 -m-1.5 border transition-all duration-300 ${
+                      isJustAdded
+                        ? 'border-[#B98283] bg-[#F8EFEA] shadow-[0_10px_24px_-14px_rgba(185,130,131,0.5)]'
+                        : isOnBoard
+                          ? 'border-[#B98283]/45 bg-[#FAF5F2]/85'
+                          : 'border-transparent hover:bg-[#FAF6F2]/55'
+                    }`}
                   >
+                    {/* Favorite Button */}
                     <button
                       type="button"
                       onClick={(e) => {
@@ -2048,7 +2240,7 @@ export function VisionBoardPage({
                           : `Favoritar ${libItem.title}`
                       }
                       aria-pressed={isFav}
-                      className={`absolute top-4 right-4 z-20 w-8 h-8 rounded-full flex items-center justify-center shadow-sm transition-colors cursor-pointer ${
+                      className={`absolute top-5 right-5 z-20 w-8 h-8 rounded-full flex items-center justify-center shadow-sm transition-colors cursor-pointer ${
                         isFav
                           ? 'bg-[#B98283] text-[#FFFFFF]'
                           : 'bg-[#FFFFFF]/92 text-[#80636A] hover:text-[#B98283]'
@@ -2060,19 +2252,101 @@ export function VisionBoardPage({
                       />
                     </button>
 
-                    {libItem.isSensitive && (
-                      <span
-                        title="Adicionado como privado por padrão"
-                        className="absolute top-4 left-4 z-20 inline-flex items-center gap-1 px-2 py-1 rounded-[8px] bg-[#383331]/78 text-[#FFFFFF] text-[10px] font-medium shadow-xs"
+                    {/* Top-left Status Badges (Adicionado / No board / Privado) */}
+                    {(isJustAdded || isOnBoard || libItem.isSensitive) && (
+                      <div className="pointer-events-none absolute top-5 left-5 z-20 flex flex-col items-start gap-1 max-w-[calc(100%-64px)]">
+                        {isJustAdded ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[8px] bg-[#B98283] text-[#FFFFFF] text-[10px] font-semibold shadow-sm animate-mova-in">
+                            <Check className="w-3 h-3" strokeWidth={2.4} aria-hidden="true" />
+                            <span>Adicionado</span>
+                          </span>
+                        ) : isOnBoard ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[8px] bg-[#FFFFFF]/95 border border-[#B98283]/60 text-[#383331] text-[10px] font-medium shadow-sm">
+                            <Check className="w-3 h-3 text-[#B98283]" strokeWidth={2.4} aria-hidden="true" />
+                            <span className="tabular-nums">
+                              {boardCount > 1 ? `No board · ×${boardCount}` : 'No board'}
+                            </span>
+                          </span>
+                        ) : null}
+
+                        {libItem.isSensitive && (
+                          <span
+                            title="Adicionado como privado por padrão"
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[8px] bg-[#383331]/78 text-[#FFFFFF] text-[10px] font-medium shadow-xs"
+                          >
+                            <EyeOff className="w-3 h-3" aria-hidden="true" />
+                            Privado
+                          </span>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Duplicate Prevention Inline Popover */}
+                    {isPopoverOpen && (
+                      <div
+                        role="dialog"
+                        aria-label={`Opções para ${libItem.title}`}
+                        onClick={(e) => e.stopPropagation()}
+                        className="absolute inset-x-2 bottom-2 z-30 rounded-[14px] bg-[#FFFFFF]/98 backdrop-blur-xs border border-[#B98283]/65 shadow-[0_16px_34px_-12px_rgba(56,51,49,0.28)] p-3.5 space-y-2.5 animate-mova-in"
                       >
-                        <EyeOff className="w-3 h-3" aria-hidden="true" />
-                        Privado
-                      </span>
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="font-serif text-[16px] font-medium text-[#383331] leading-tight">
+                              {boardCount > 1
+                                ? `Já está no board (×${boardCount})`
+                                : 'Já está no board'}
+                            </p>
+                            <p className="text-[11px] text-[#80636A] leading-snug mt-0.5">
+                              Escolha o que deseja fazer com “{libItem.title}”.
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setDuplicatePopoverId(null)}
+                            aria-label="Fechar aviso"
+                            className="w-6 h-6 rounded-full flex items-center justify-center text-[#80636A] hover:bg-[#F5EFE9] shrink-0 cursor-pointer"
+                          >
+                            <X className="w-3.5 h-3.5" aria-hidden="true" />
+                          </button>
+                        </div>
+
+                        <div className="flex flex-col gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDuplicatePopoverId(null);
+                              scrollToVisionBoard(latestMatch?.id);
+                            }}
+                            className="w-full min-h-[34px] px-3 rounded-[9px] bg-[#B98283] hover:bg-[#A56E6F] text-[#FFFFFF] text-[11px] font-medium transition-colors cursor-pointer"
+                          >
+                            Ver no Vision Board
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleInsertFromLibrary(libItem, undefined, true)}
+                            className="w-full min-h-[34px] px-3 rounded-[9px] bg-[#F5EFE9] hover:bg-[#E8D5D0] border border-[#E5D8D3] text-[#383331] text-[11px] font-medium transition-colors cursor-pointer"
+                          >
+                            Adicionar cópia mesmo assim
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveLibraryMatch(libItem)}
+                            className="w-full min-h-[30px] px-2 text-[11px] text-[#965F61] hover:underline underline-offset-4 cursor-pointer"
+                          >
+                            Remover do board
+                          </button>
+                        </div>
+                      </div>
                     )}
 
                     <button
                       type="button"
-                      onClick={() => handleInsertFromLibrary(libItem)}
+                      onClick={() => handleLibraryCardClick(libItem)}
+                      aria-label={
+                        isOnBoard
+                          ? `${libItem.title} (já está no Vision Board). Clique para ver opções.`
+                          : `Adicionar ${libItem.title} ao Vision Board`
+                      }
                       className="text-left flex flex-col flex-1 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#B98283] focus-visible:outline-offset-4 rounded-[12px]"
                     >
                       {/* Hand-cut magazine scrapbook paper frame */}
@@ -2080,9 +2354,13 @@ export function VisionBoardPage({
                         <div
                           style={{
                             transform: `rotate(${cutVariant.tiltDeg}deg)`,
-                            filter: SCRAPBOOK_DROP_SHADOW,
+                            filter: isJustAdded
+                              ? SCRAPBOOK_DROP_SHADOW_SELECTED
+                              : SCRAPBOOK_DROP_SHADOW,
                           }}
-                          className="relative transition-transform duration-300 ease-out group-hover:rotate-0 group-hover:scale-[1.02]"
+                          className={`relative transition-transform duration-300 ease-out group-hover:rotate-0 group-hover:scale-[1.02] ${
+                            isJustAdded ? 'scale-[1.02]' : ''
+                          }`}
                         >
                           <div
                             style={{
@@ -2125,9 +2403,19 @@ export function VisionBoardPage({
                         </div>
                         <span
                           aria-hidden="true"
-                          className="w-7 h-7 rounded-full bg-[#F5EFE9] group-hover:bg-[#B98283] text-[#80636A] group-hover:text-[#FFFFFF] flex items-center justify-center transition-colors shrink-0 mt-0.5 border border-[#E5D8D3]/70 group-hover:border-[#B98283]"
+                          className={`w-7 h-7 rounded-full flex items-center justify-center transition-all shrink-0 mt-0.5 border ${
+                            isJustAdded
+                              ? 'bg-[#B98283] border-[#B98283] text-[#FFFFFF] scale-105'
+                              : isOnBoard
+                                ? 'bg-[#F2E8E4] border-[#B98283]/70 text-[#965F61] group-hover:bg-[#B98283] group-hover:text-[#FFFFFF] group-hover:border-[#B98283]'
+                                : 'bg-[#F5EFE9] border-[#E5D8D3]/70 text-[#80636A] group-hover:bg-[#B98283] group-hover:text-[#FFFFFF] group-hover:border-[#B98283]'
+                          }`}
                         >
-                          <Plus className="w-3.5 h-3.5" />
+                          {isJustAdded || isOnBoard ? (
+                            <Check className="w-3.5 h-3.5" strokeWidth={2.2} />
+                          ) : (
+                            <Plus className="w-3.5 h-3.5" />
+                          )}
                         </span>
                       </div>
                     </button>
@@ -2505,26 +2793,85 @@ export function VisionBoardPage({
         </div>
       )}
 
-      {/* Discreet Toast Notification */}
+      {/* Discreet Toast Notification (bottom corner with quick jump to Vision Board) */}
       {toast && (
         <div
           role="status"
           aria-live="polite"
-          className="fixed top-5 left-1/2 -translate-x-1/2 z-[55] bg-[#383331] text-[#FFFFFF] rounded-[12px] px-4 py-2.5 shadow-lg flex items-center gap-3 text-xs sm:text-sm animate-mova-in max-w-[calc(100vw-32px)]"
+          className={`fixed right-4 left-4 sm:left-auto sm:right-6 z-[55] bg-[#383331] text-[#FFFFFF] rounded-[12px] px-4 py-2.5 shadow-lg flex flex-wrap items-center justify-between sm:justify-start gap-2.5 sm:gap-3 text-xs sm:text-sm animate-mova-in sm:max-w-md ${
+            showLibrarySummaryBar || selectedItem
+              ? 'bottom-[138px] lg:bottom-[84px]'
+              : 'bottom-[78px] lg:bottom-6'
+          }`}
         >
-          <span className="truncate">{toast.text}</span>
-          {toast.canUndo && historyPast.length > 0 && (
-            <button
-              type="button"
-              onClick={() => {
-                handleUndo();
-                setToast(null);
-              }}
-              className="text-[#E8D5D0] hover:text-[#FFFFFF] font-medium underline underline-offset-4 whitespace-nowrap cursor-pointer"
-            >
-              Desfazer
-            </button>
+          <span className="truncate min-w-0 flex-1">{toast.text}</span>
+          <div className="flex items-center gap-3 shrink-0">
+            {toast.showBoardAction && (
+              <button
+                type="button"
+                onClick={() => {
+                  scrollToVisionBoard(toast.focusItemId);
+                  setToast(null);
+                }}
+                className="text-[#F5EFE9] hover:text-[#FFFFFF] font-medium underline underline-offset-4 whitespace-nowrap cursor-pointer"
+              >
+                Ver no Vision Board
+              </button>
+            )}
+            {toast.canUndo && historyPast.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  handleUndo();
+                  setToast(null);
+                }}
+                className="text-[#E8D5D0] hover:text-[#FFFFFF] font-medium underline underline-offset-4 whitespace-nowrap cursor-pointer"
+              >
+                Desfazer
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Compact Floating Summary Bar while browsing the Curated Library */}
+      {showLibrarySummaryBar && (
+        <div
+          role="region"
+          aria-label="Resumo do Vision Board atual"
+          className="fixed bottom-[76px] lg:bottom-6 left-1/2 -translate-x-1/2 z-40 max-w-[calc(100vw-24px)] bg-[#FFFFFF]/95 backdrop-blur-md border border-[#E5D8D3] rounded-[16px] shadow-[0_14px_38px_-12px_rgba(56,51,49,0.26)] px-3.5 py-2 flex items-center gap-2.5 sm:gap-3 animate-mova-in"
+        >
+          <div className="min-w-0 flex items-center gap-2 pl-0.5">
+            <span className="w-2 h-2 rounded-full bg-[#B98283] shrink-0" aria-hidden="true" />
+            <span className="text-xs sm:text-[13px] text-[#383331] whitespace-nowrap">
+              <strong className="font-semibold tabular-nums">{items.length}</strong>{' '}
+              {items.length === 1 ? 'item no board' : 'itens no board'}
+            </span>
+          </div>
+
+          {lastAddedInfo?.boardId === board.id && historyPast.length > 0 && (
+            <>
+              <span aria-hidden="true" className="w-px h-5 bg-[#ECE2DD] shrink-0" />
+              <button
+                type="button"
+                onClick={handleUndo}
+                className="inline-flex items-center gap-1 min-h-[36px] px-2.5 rounded-[10px] hover:bg-[#FAF6F2] text-xs font-medium text-[#80636A] hover:text-[#383331] whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Undo2 className="w-3.5 h-3.5 text-[#B98283]" aria-hidden="true" />
+                <span className="hidden sm:inline">Desfazer último</span>
+                <span className="sm:hidden">Desfazer</span>
+              </button>
+            </>
           )}
+
+          <button
+            type="button"
+            onClick={() => scrollToVisionBoard(lastAddedInfo?.boardItemId)}
+            className="inline-flex items-center gap-1.5 min-h-[36px] px-3.5 rounded-[10px] bg-[#B98283] hover:bg-[#A56E6F] text-[#FFFFFF] text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <span>Ir para o Vision Board</span>
+            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
         </div>
       )}
       {/* Floating Quick-Action Bottom Bar when an item is selected */}

@@ -90,6 +90,7 @@ export interface BoardItem {
   image_url: string | null;
   fallback_url?: string | null;
   ai_prompt?: string | null;
+  source_library_id?: string | null;
   locked?: boolean;
   is_private?: boolean;
   is_featured?: boolean;

@@ -1599,12 +1599,34 @@ export function pickSurpriseFromCurated(
   pool: CuratedLibraryItem[],
   min = 3,
   max = 6,
+  excludeIds?: Iterable<string>,
 ): CuratedLibraryItem[] {
-  const source = pool.length >= min ? pool : CURATED_LIBRARY;
-  const shuffled = [...source].sort(() => Math.random() - 0.5);
-  const count = Math.min(
-    shuffled.length,
-    Math.floor(Math.random() * (max - min + 1)) + min,
+  const excluded = new Set(excludeIds ?? []);
+  const basePool = pool.length >= min ? pool : CURATED_LIBRARY;
+  const shuffle = (list: CuratedLibraryItem[]) =>
+    [...list].sort(() => Math.random() - 0.5);
+
+  const unseenInPool = shuffle(basePool.filter((item) => !excluded.has(item.id)));
+  const count = Math.floor(Math.random() * (max - min + 1)) + min;
+
+  if (unseenInPool.length >= count) {
+    return unseenInPool.slice(0, count);
+  }
+
+  if (unseenInPool.length >= min) {
+    return unseenInPool;
+  }
+
+  // Fallback: complete remaining slots with unseen items from full library, then remaining pool items
+  const pickedIds = new Set(unseenInPool.map((i) => i.id));
+  const unseenGlobal = shuffle(
+    CURATED_LIBRARY.filter((item) => !excluded.has(item.id) && !pickedIds.has(item.id)),
   );
-  return shuffled.slice(0, count);
+  const combined = [...unseenInPool, ...unseenGlobal];
+  if (combined.length >= min) {
+    return combined.slice(0, Math.min(combined.length, count));
+  }
+
+  const fallbackSeen = shuffle(basePool.filter((item) => !pickedIds.has(item.id)));
+  return [...combined, ...fallbackSeen].slice(0, Math.min(basePool.length, count));
 }

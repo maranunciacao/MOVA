@@ -1,4 +1,5 @@
 import { ENABLE_PREMIUM_PAYWALL } from '../config/appConfig';
+import { isNativeApp, shareNativeFile } from '../lib/native';
 import { getCompletedGoalsCount, getGoalsByCategory, formatDatePtBr } from '../services/storage';
 import { GOAL_CATEGORIES } from '../types/mova';
 import type { BoardItem, Goal, MovaDatabase, VisionBoard } from '../types/mova';
@@ -1077,6 +1078,9 @@ export async function downloadCanvasAsPng(
 ): Promise<boolean> {
   try {
     const dataUrl = canvas.toDataURL('image/png');
+    if (isNativeApp) {
+      return (await shareNativeFile({ filename, content: dataUrl })) !== 'error';
+    }
     const link = document.createElement('a');
     link.href = dataUrl;
     link.download = filename;
@@ -1097,6 +1101,15 @@ export async function shareCanvasOrDownload(params: {
 }): Promise<'shared' | 'downloaded' | 'cancelled' | 'error'> {
   const { canvas, filename, caption, title } = params;
   try {
+    if (isNativeApp) {
+      return await shareNativeFile({
+        filename,
+        content: canvas.toDataURL('image/png'),
+        title,
+        text: caption,
+      });
+    }
+
     const blob = await canvasToPngBlob(canvas);
     if (blob && typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
       const file = new File([blob], filename, { type: 'image/png' });

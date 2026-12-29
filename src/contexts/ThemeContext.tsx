@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 import type { ThemeMode } from '../lib/firebase';
+import { syncNativeSystemBars } from '../lib/native';
 
 export const THEME_STORAGE_KEY = 'mova_theme';
 
@@ -42,6 +43,7 @@ function applyThemeToDocument(theme: ThemeMode) {
   if (meta) {
     meta.setAttribute('content', theme === 'dark' ? '#191516' : '#F5EFE9');
   }
+  syncNativeSystemBars(theme === 'dark');
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {

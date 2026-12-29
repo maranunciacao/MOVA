@@ -2,12 +2,15 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { onAuthStateChanged, type User as FirebaseUser } from 'firebase/auth';
 import { ENABLE_PREMIUM_PAYWALL } from './config/appConfig';
 import { AppShell } from './components/AppShell';
+import { SaveStatusBanner } from './components/SaveStatusBanner';
 import { PaywallModal } from './components/PaywallModal';
 import { ShareModal } from './components/ShareModal';
 import { useTheme } from './contexts/ThemeContext';
 import {
   auth,
+  deleteFirebaseAccount,
   fetchUserProfile,
+  getFriendlyDeleteError,
   resolveProviderId,
   signOutFirebase,
   upsertUserProfile,
@@ -23,6 +26,7 @@ import { LegalPage, type LegalPageKind } from './pages/LegalPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { ProgressPage } from './pages/ProgressPage';
 import { VisionBoardPage } from './pages/VisionBoardPage';
+import { downloadBackup } from './utils/downloadBackup';
 import type { ShareMode } from './utils/shareCardGenerator';
 import {
   FREE_PLAN_LIMITS,
@@ -45,7 +49,6 @@ import {
   getActiveUser,
   getPrimaryVisionBoard,
   isPremiumUser,
-  loadDatabase,
   loadSuggestedStepsForGoal,
   logMicroAction,
   loginDemoUser,
@@ -97,9 +100,9 @@ function readLegalRouteFromHash(): LegalPageKind | null {
   return null;
 }
 
-export default function App() {
+export default function App({ initialDb }: { initialDb: MovaDatabase }) {
   const { theme, setTheme, registerThemeSync } = useTheme();
-  const [db, setDb] = useState<MovaDatabase>(() => loadDatabase());
+  const [db, setDb] = useState<MovaDatabase>(initialDb);
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
   const [activeRoute, setActiveRoute] = useState<RouteKey>(() => readRouteFromHash());
   const [activeLegalPage, setActiveLegalPage] = useState<LegalPageKind | null>(() =>
@@ -516,13 +519,20 @@ export default function App() {
               setActiveLegalPage(null);
               if (typeof window !== 'undefined') window.location.hash = '';
             }}
-            onResetAll={() => setDb(resetDatabase())}
-            onDeleteAccountAndData={() => {
-              void signOutFirebase();
+            onResetAll={() => setDb((prev) => resetDatabase(prev))}
+            onDeleteAccountAndData={async (password) => {
+              try {
+                await deleteFirebaseAccount(password);
+              } catch (error) {
+                return getFriendlyDeleteError(error);
+              }
               setFirebaseUser(null);
               hydratedUidRef.current = null;
-              const cleanDb = deleteAllUserData();
-              setDb(cleanDb);
+              try {
+                setDb(await deleteAllUserData());
+              } catch {
+                return 'Não foi possível apagar os dados deste aparelho. Tente de novo.';
+              }
               setActiveRoute('inicio');
               setActiveLegalPage(null);
               setGoalFilterPreset('Todas');
@@ -533,10 +543,13 @@ export default function App() {
                 window.location.hash = '';
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }
+              return null;
             }}
           />
         )}
       </AppShell>
+
+      <SaveStatusBanner onExport={() => downloadBackup(db)} />
 
       <ShareModal
         isOpen={shareContext !== null}

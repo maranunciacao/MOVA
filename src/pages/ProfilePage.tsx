@@ -17,9 +17,9 @@ import { APP_META, ENABLE_PREMIUM_PAYWALL } from '../config/appConfig';
 import { getPremiumPricingSummary } from '../components/PaywallModal';
 import { useTheme } from '../contexts/ThemeContext';
 import { getProviderDisplayName, type AuthProviderId } from '../lib/firebase';
+import { downloadBackup } from '../utils/downloadBackup';
 import { compressImageFileToDataUrl } from '../utils/exportBoardPng';
 import {
-  exportDatabaseJson,
   getActiveUser,
   importDatabaseJson,
   isPremiumUser,
@@ -44,7 +44,8 @@ interface ProfilePageProps {
   onOpenLegal: (page: 'privacidade' | 'termos') => void;
   onLogout: () => void;
   onResetAll: () => void;
-  onDeleteAccountAndData: () => void;
+  /** Resolves to an error message, or null when everything was deleted. */
+  onDeleteAccountAndData: (password?: string) => Promise<string | null>;
 }
 
 export function ProfilePage({
@@ -79,6 +80,9 @@ export function ProfilePage({
   );
   const [dangerAction, setDangerAction] = useState<'reset' | 'delete' | null>(null);
   const [confirmStep, setConfirmStep] = useState<1 | 2>(1);
+  const [deletePassword, setDeletePassword] = useState('');
+  const [deleteError, setDeleteError] = useState('');
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     setName(user.name);
@@ -90,14 +94,14 @@ export function ProfilePage({
   useEffect(() => {
     if (!dangerAction) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
+      if (event.key === 'Escape' && !deleting) {
         setDangerAction(null);
         setConfirmStep(1);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [dangerAction]);
+  }, [dangerAction, deleting]);
 
   const initial = (name.trim()[0] || user.name.trim()[0] || 'M').toUpperCase();
 
@@ -107,8 +111,20 @@ export function ProfilePage({
   };
 
   const closeDangerModal = () => {
+    if (deleting) return;
+    setDeletePassword('');
+    setDeleteError('');
     setDangerAction(null);
     setConfirmStep(1);
+  };
+
+  const handleDelete = async () => {
+    setDeleting(true);
+    setDeleteError('');
+    const error = await onDeleteAccountAndData(deletePassword);
+    // On success this page is replaced by the login screen.
+    setDeleting(false);
+    if (error) setDeleteError(error);
   };
 
   const handleAvatarChange = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -150,16 +166,7 @@ export function ProfilePage({
   };
 
   const handleExport = () => {
-    const json = exportDatabaseJson(db);
-    const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `mova-backup-${user.focus_year}.json`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
+    downloadBackup(db);
     setBackupNotice({ kind: 'ok', text: 'Backup JSON exportado com sucesso.' });
   };
 
@@ -700,10 +707,10 @@ export function ProfilePage({
           <div className="py-4 last:pb-1 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-0.5 max-w-xl">
               <p className="text-sm font-medium text-[#383331]">
-                Excluir conta e dados locais
+                Excluir minha conta e todos os dados
               </p>
               <p className="text-xs text-[#80636A] leading-relaxed">
-                Remove os quadros, fotos, metas, etapas, revisões, páginas do diário e preferências salvas neste aparelho.
+                Remove sua conta de login, seu perfil na nuvem e tudo o que está salvo neste aparelho: quadros, fotos, metas, diário e preferências.
               </p>
             </div>
             <button
@@ -712,7 +719,7 @@ export function ProfilePage({
               className="inline-flex items-center justify-center gap-2 min-h-[42px] px-4 rounded-[12px] border border-[#B98283]/45 bg-[#FFFFFF] hover:bg-[#FBF3F3] text-[#965F61] text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Trash2 className="w-4 h-4" strokeWidth={1.7} aria-hidden="true" />
-              <span>Excluir dados</span>
+              <span>Excluir tudo</span>
             </button>
           </div>
         </div>
@@ -744,7 +751,7 @@ export function ProfilePage({
                       ? 'Restaurar exemplos iniciais?'
                       : 'Confirmar restauração?'
                     : confirmStep === 1
-                      ? 'Excluir conta e dados locais?'
+                      ? 'Excluir conta e dados?'
                       : 'Confirmar exclusão?'}
                 </h2>
               </div>
@@ -763,7 +770,7 @@ export function ProfilePage({
                 <p className="text-sm text-[#80636A] leading-relaxed">
                   {dangerAction === 'reset'
                     ? 'Seus quadros, metas, etapas e registros atuais serão substituídos pelos exemplos iniciais do MOVA neste dispositivo.'
-                    : 'Os Vision Boards, fotos, metas, etapas, revisões, páginas do diário e preferências deste dispositivo serão removidos.'}
+                    : 'Sua conta de login, seu perfil na nuvem e todos os quadros, fotos, metas, revisões, páginas do diário e preferências deste dispositivo serão removidos.'}
                 </p>
                 <div className="p-3.5 rounded-[12px] bg-[#FAF6F2] border border-[#ECE2DD] space-y-2.5">
                   <p className="text-xs text-[#80636A] leading-relaxed">
@@ -801,12 +808,41 @@ export function ProfilePage({
                 <p className="text-sm text-[#80636A] leading-relaxed p-3.5 rounded-[12px] bg-[#FAF6F2] border border-[#ECE2DD]">
                   {dangerAction === 'reset'
                     ? 'Ao confirmar, seus registros locais serão substituídos pelos exemplos iniciais e não será possível desfazer.'
-                    : 'Ao confirmar, tudo o que está salvo neste dispositivo será removido e você voltará para a tela inicial.'}
+                    : 'Ao confirmar, sua conta e tudo o que está salvo neste dispositivo serão removidos. Não será possível desfazer.'}
                 </p>
+
+                {dangerAction === 'delete' && connectedProvider === 'password' && (
+                  <div className="space-y-1.5">
+                    <label htmlFor="delete-password" className="text-xs font-medium text-[#80636A]">
+                      Digite sua senha para confirmar
+                    </label>
+                    <input
+                      id="delete-password"
+                      type="password"
+                      autoComplete="current-password"
+                      value={deletePassword}
+                      onChange={(e) => {
+                        setDeletePassword(e.target.value);
+                        setDeleteError('');
+                      }}
+                      className="w-full min-h-[44px] rounded-[12px] border border-[#E5D8D3] bg-[#FFFFFF] px-3.5 text-sm text-[#383331]"
+                    />
+                  </div>
+                )}
+
+                {deleteError && (
+                  <p
+                    role="alert"
+                    className="text-xs leading-relaxed p-3 rounded-[10px] bg-[#FBF3F3] border border-[#965F61]/35 text-[#965F61]"
+                  >
+                    {deleteError}
+                  </p>
+                )}
 
                 <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 pt-1">
                   <button
                     type="button"
+                    disabled={deleting}
                     onClick={() => setConfirmStep(1)}
                     className="min-h-[44px] px-5 rounded-[12px] border border-[#E5D8D3] bg-[#FFFFFF] hover:bg-[#FAF6F2] text-sm font-medium text-[#383331] cursor-pointer"
                   >
@@ -814,20 +850,22 @@ export function ProfilePage({
                   </button>
                   <button
                     type="button"
+                    disabled={deleting}
                     onClick={() => {
-                      const action = dangerAction;
-                      closeDangerModal();
-                      if (action === 'reset') {
+                      if (dangerAction === 'reset') {
+                        closeDangerModal();
                         onResetAll();
                       } else {
-                        onDeleteAccountAndData();
+                        void handleDelete();
                       }
                     }}
                     className="min-h-[44px] px-5 rounded-[12px] bg-[#B98283] hover:bg-[#A56E6F] text-sm font-medium text-[#FFFFFF] cursor-pointer"
                   >
                     {dangerAction === 'reset'
                       ? 'Sim, restaurar'
-                      : 'Sim, excluir dados'}
+                      : deleting
+                        ? 'Excluindo...'
+                        : 'Sim, excluir tudo'}
                   </button>
                 </div>
               </>

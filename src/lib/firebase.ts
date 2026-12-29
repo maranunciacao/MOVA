@@ -2,8 +2,12 @@ import { initializeApp } from 'firebase/app';
 import {
   GoogleAuthProvider,
   OAuthProvider,
+  EmailAuthProvider,
   createUserWithEmailAndPassword,
+  deleteUser,
   getAuth,
+  reauthenticateWithCredential,
+  reauthenticateWithPopup,
   sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
@@ -13,6 +17,7 @@ import {
   type User as FirebaseUser,
 } from 'firebase/auth';
 import {
+  deleteDoc,
   doc,
   getDoc,
   getDocFromServer,
@@ -21,6 +26,7 @@ import {
   setDoc,
   updateDoc,
 } from 'firebase/firestore';
+import { getDefaultFocusYear } from '../config/appConfig';
 import firebaseConfig from '../../firebase-applet-config.json';
 
 export type ThemeMode = 'light' | 'dark';
@@ -131,7 +137,7 @@ function sanitizeRemotePhotoUrl(url: string | null | undefined): string | null {
 }
 
 function clampFocusYear(year: number | undefined): number {
-  const fallback = Math.max(2026, new Date().getFullYear() + 1);
+  const fallback = Math.max(2026, getDefaultFocusYear());
   if (typeof year !== 'number' || !Number.isFinite(year)) return fallback;
   const rounded = Math.round(year);
   return Math.min(2035, Math.max(2024, rounded));
@@ -183,6 +189,53 @@ export async function signOutFirebase(): Promise<void> {
   if (auth.currentUser) {
     await signOut(auth);
   }
+}
+
+/** Firebase only deletes an account whose sign-in is recent, so older sessions confirm it first. */
+const RECENT_LOGIN_MS = 4 * 60 * 1000;
+
+async function confirmIdentity(user: FirebaseUser, password?: string): Promise<void> {
+  const providerId = resolveProviderId(user);
+  if (providerId === 'password') {
+    await reauthenticateWithCredential(
+      user,
+      EmailAuthProvider.credential(user.email ?? '', password ?? ''),
+    );
+    return;
+  }
+  const lastSignIn = Date.parse(user.metadata.lastSignInTime ?? '');
+  if (Date.now() - lastSignIn < RECENT_LOGIN_MS) return;
+  await reauthenticateWithPopup(
+    user,
+    providerId === 'google.com' ? new GoogleAuthProvider() : new OAuthProvider('apple.com'),
+  );
+}
+
+/** Deletes the cloud profile and then the login. Does nothing when nobody is signed in. */
+export async function deleteFirebaseAccount(password?: string): Promise<void> {
+  await auth.authStateReady();
+  const user = auth.currentUser;
+  if (!user) return;
+  await confirmIdentity(user, password);
+  if (user.emailVerified) {
+    // Only verified accounts can have a profile document (see firestore.rules).
+    await user.getIdToken(true);
+    await deleteDoc(doc(db, 'users', user.uid));
+  }
+  await deleteUser(user);
+}
+
+export function getFriendlyDeleteError(error: unknown): string {
+  const code = String((error as { code?: unknown } | null)?.code ?? '');
+  if (code === 'auth/wrong-password' || code === 'auth/invalid-credential') {
+    return 'Senha incorreta. Nada foi apagado.';
+  }
+  if (code === 'auth/missing-password') return 'Digite sua senha para confirmar.';
+  if (code === 'auth/user-mismatch') return 'Escolha a mesma conta que você usa no MOVA.';
+  if (code === 'auth/requires-recent-login') {
+    return 'Por segurança, saia, entre de novo na sua conta e repita a exclusão.';
+  }
+  return 'Não foi possível excluir sua conta agora. Seus dados neste aparelho continuam aqui. Verifique sua internet e tente de novo.';
 }
 
 export function getFriendlyAuthError(error: unknown): string {

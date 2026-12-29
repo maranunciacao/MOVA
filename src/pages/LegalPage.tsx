@@ -136,9 +136,11 @@ export function LegalPage({
                   3. Onde os dados ficam armazenados
                 </h2>
                 <p className="text-[15px] text-[#383331]/90 leading-relaxed">
-                  Na Versão {APP_META.version}, todos os seus quadros, metas, registros de diário e
-                  preferências ficam salvos exclusivamente no armazenamento local do seu próprio
-                  dispositivo. Não coletamos dados financeiros ou de cartão de crédito, não exibimos
+                  Na Versão {APP_META.version}, seus quadros, metas, fotos e registros de diário ficam
+                  salvos exclusivamente no armazenamento local do seu próprio dispositivo. Se você criar
+                  uma conta (opcional), guardamos também no Firebase, serviço do Google, os dados de
+                  login e um perfil com nome, e-mail, endereço da foto da conta, forma de login, tema,
+                  ano em foco e datas de criação e atualização. Não coletamos dados financeiros ou de cartão de crédito, não exibimos
                   anúncios e não vendemos nem compartilhamos seus dados pessoais com terceiros para
                   fins de publicidade ou rastreamento.
                 </p>
@@ -180,8 +182,8 @@ export function LegalPage({
                     JSON na tela de Perfil.
                   </li>
                   <li>
-                    <strong>Eliminação imediata:</strong> apague todos os dados locais e sua sessão
-                    pelo botão <em>“Excluir minha conta e todos os dados”</em> no Perfil.
+                    <strong>Eliminação imediata:</strong> apague sua conta de login, seu perfil na
+                    nuvem e todos os dados locais pelo botão <em>“Excluir minha conta e todos os dados”</em> no Perfil.
                   </li>
                   <li>
                     <strong>Canal de atendimento:</strong> dúvidas adicionais podem ser enviadas

@@ -1,6 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Sparkles } from 'lucide-react';
 
+/** Small version of a bundled photo. Other addresses (uploads, links) are returned unchanged. */
+export function getThumbUrl(src: string): string {
+  return src.replace(/^\/src\/assets\/images\/(?!thumbs\/)/, '/src/assets/images/thumbs/');
+}
+
 interface SafeImageProps {
   src: string;
   alt: string;
@@ -48,6 +53,8 @@ export function SafeImage({
     <img
       src={resolvedSrc}
       alt={alt}
+      loading="lazy"
+      decoding="async"
       referrerPolicy="no-referrer"
       onError={() => {
         if (stage === 'primary' && fallbackUrl && fallbackUrl !== src) {

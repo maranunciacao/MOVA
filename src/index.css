@@ -110,7 +110,7 @@
 }
 
 .animate-mova-in {
-  animation: movaFadeIn 220ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: movaFadeIn 220ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 
 /* --------------------------------------------------------------------------

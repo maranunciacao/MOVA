@@ -1,4 +1,5 @@
-import { ENABLE_PREMIUM_PAYWALL } from '../config/appConfig';
+import { ENABLE_PREMIUM_PAYWALL, getDefaultFocusYear } from '../config/appConfig';
+import { clearPersisted, readPersisted, writePersisted } from './persistence';
 import { GOAL_CATEGORIES } from '../types/mova';
 import type {
   BillingCycle,
@@ -21,7 +22,6 @@ import type {
   WeeklyReview,
 } from '../types/mova';
 
-const STORAGE_KEY = 'mova_app_db_v1';
 const SCHEMA_VERSION = 7;
 
 export const FREE_PLAN_LIMITS = {
@@ -231,7 +231,7 @@ export function createSeedDatabase(): MovaDatabase {
 
   const user: User = {
     id: DEFAULT_USER_ID,
-    name: 'Marcela',
+    name: '',
     email: '',
     avatar_url: null,
     intention_phrase: 'Um passo de cada vez. Uma vida com intenção.',
@@ -575,74 +575,46 @@ function isValidDatabase(value: unknown): value is MovaDatabase {
   );
 }
 
-export function loadDatabase(): MovaDatabase {
-  if (typeof window === 'undefined') {
-    return createSeedDatabase();
+/** Reads the saved data. Rejects if data exists but cannot be read. */
+export async function loadDatabase(): Promise<MovaDatabase> {
+  const stored = await readPersisted();
+  // First visit: nothing is saved until the person signs in or starts in local mode.
+  if (!isValidDatabase(stored)) return createEmptyDatabase();
+
+  const normalized = normalizeDatabase(stored);
+  if ((stored as MovaDatabase).schema_version !== SCHEMA_VERSION) {
+    saveDatabase(normalized);
   }
-
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
-      const seed = createSeedDatabase();
-      saveDatabase(seed);
-      return seed;
-    }
-
-    const parsed: unknown = JSON.parse(raw);
-    if (!isValidDatabase(parsed)) {
-      const seed = createSeedDatabase();
-      saveDatabase(seed);
-      return seed;
-    }
-
-    const normalized = normalizeDatabase(parsed);
-    if (parsed.schema_version !== SCHEMA_VERSION) {
-      saveDatabase(normalized);
-    }
-    return normalized;
-  } catch {
-    return createSeedDatabase();
-  }
+  return normalized;
 }
 
-export function saveDatabase(db: MovaDatabase): boolean {
-  if (typeof window === 'undefined') return false;
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
-    return true;
-  } catch {
-    return false;
-  }
+export function saveDatabase(db: MovaDatabase): void {
+  writePersisted(db);
 }
 
-export function resetDatabase(): MovaDatabase {
+/** Replaces the content with the examples, keeping who the person is. */
+export function resetDatabase(current: MovaDatabase): MovaDatabase {
+  const { name, email, avatar_url } = getActiveUser(current);
   const seed = createSeedDatabase();
-  saveDatabase(seed);
-  return seed;
+  const nextDb: MovaDatabase = {
+    ...seed,
+    users: seed.users.map((user) => ({ ...user, name, email, avatar_url })),
+  };
+  saveDatabase(nextDb);
+  return nextDb;
 }
 
-export function deleteAllUserData(): MovaDatabase {
-  if (typeof window !== 'undefined') {
-    try {
-      const keysToRemove: string[] = [];
-      for (let i = 0; i < window.localStorage.length; i += 1) {
-        const key = window.localStorage.key(i);
-        if (key && key.startsWith('mova_')) {
-          keysToRemove.push(key);
-        }
-      }
-      keysToRemove.forEach((key) => window.localStorage.removeItem(key));
-      window.localStorage.removeItem(STORAGE_KEY);
-    } catch {
-      // ignore storage removal errors
-    }
-    try {
-      window.sessionStorage.clear();
-    } catch {
-      // ignore session storage errors
-    }
+export async function deleteAllUserData(): Promise<MovaDatabase> {
+  await clearPersisted();
+  try {
+    window.sessionStorage.clear();
+  } catch {
+    // ignore session storage errors
   }
+  return createEmptyDatabase();
+}
 
+export function createEmptyDatabase(): MovaDatabase {
   const timestamp = nowIso();
   const emptyUser: User = {
     id: DEFAULT_USER_ID,
@@ -650,7 +622,7 @@ export function deleteAllUserData(): MovaDatabase {
     email: '',
     avatar_url: null,
     intention_phrase: 'Um passo de cada vez. Uma vida com intenção.',
-    focus_year: new Date().getFullYear() + 1,
+    focus_year: getDefaultFocusYear(),
     plan: 'free',
     billing_cycle: 'annual',
     quarter_focus_areas: [],
@@ -673,7 +645,6 @@ export function deleteAllUserData(): MovaDatabase {
     updated_at: timestamp,
   };
 
-  // Keep localStorage clean until the user actively starts again
   return {
     schema_version: SCHEMA_VERSION,
     active_user_id: emptyUser.id,

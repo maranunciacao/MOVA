@@ -1,7 +1,7 @@
 # MOVA Security Specification (Firestore)
 
 ## Architecture & Data Scope
-- **Rich personal data** (Vision Boards, uploaded images, goals, steps, journal entries, weekly reviews) remains **local-first** inside the user's browser `localStorage` (`mova_app_db_v1`). No base64 blobs are ever stored in Firestore.
+- **Rich personal data** (Vision Boards, uploaded images, goals, steps, journal entries, weekly reviews) remains **local-first** inside the user's browser IndexedDB (see `src/services/persistence.ts`). No base64 blobs are ever stored in Firestore.
 - **Firestore** (`ai-studio-mova-b2ccaf56-641c-4822-9704-ae57b554b8ce`) stores solely the minimal `/users/{userId}` document containing display name, email, optional remote `https://` provider avatar URL, `providerId`, `theme` (`light` | `dark`), `focusYear`, and server timestamps.
 
 ## Security Invariants

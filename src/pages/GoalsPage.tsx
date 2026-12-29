@@ -22,7 +22,7 @@ import {
 import { ENABLE_PREMIUM_PAYWALL } from '../config/appConfig';
 import { FilterChipsRail } from '../components/FilterChipsRail';
 import { QuarterFocusCard } from '../components/QuarterFocusCard';
-import { SafeImage } from '../components/SafeImage';
+import { SafeImage, getThumbUrl } from '../components/SafeImage';
 import { UpcomingDeadlinesBanner } from '../components/UpcomingDeadlinesBanner';
 import {
   REMINDER_OFFSET_OPTIONS,
@@ -1026,7 +1026,7 @@ export function GoalsPage({
                 >
                   <div className="w-16 h-16 rounded-[10px] overflow-hidden bg-[#E8D5D0] shrink-0 border border-[#E5D8D3]">
                     <SafeImage
-                      src={sug.board_item.image_url}
+                      src={getThumbUrl(sug.board_item.image_url)}
                       alt={sug.board_item.title}
                       fallbackTitle={sug.board_item.title}
                       className="w-full h-full object-cover"
@@ -1588,7 +1588,7 @@ export function GoalsPage({
                 <div className="flex items-center gap-3 p-3 rounded-[12px] bg-[#FAF7F4] border border-[#ECE2DD]">
                   {linkedItem.image_url ? (
                     <img
-                      src={linkedItem.image_url}
+                      src={getThumbUrl(linkedItem.image_url)}
                       alt={linkedItem.title}
                       className="w-10 h-10 rounded-[8px] object-cover border border-[#E5D8D3] shrink-0"
                     />

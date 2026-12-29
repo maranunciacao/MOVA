@@ -2,7 +2,11 @@ import {createRoot} from 'react-dom/client';
 import { ThemeProvider } from './contexts/ThemeContext';
 import App from './App.tsx';
 import { loadDatabase } from './services/storage';
+import { registerNativeBackButton } from './lib/native';
+import './fonts.css';
 import './index.css';
+
+registerNativeBackButton();
 
 const root = createRoot(document.getElementById('root')!);
 

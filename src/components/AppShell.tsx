@@ -171,7 +171,7 @@ export function AppShell({ activeRoute, onNavigate, user, children }: AppShellPr
       </aside>
 
       {/* Mobile Compact Header with 1-tap Profile Avatar */}
-      <header className="lg:hidden sticky top-0 z-30 h-13 px-5 flex items-center justify-between bg-[#F5EFE9]/92 backdrop-blur-md border-b border-[#E5D8D3]/70">
+      <header className="lg:hidden sticky top-0 z-30 h-header-safe pt-safe px-5 flex items-center justify-between bg-[#F5EFE9]/92 backdrop-blur-md border-b border-[#E5D8D3]/70">
         <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"

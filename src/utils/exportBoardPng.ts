@@ -1,3 +1,4 @@
+import { isNativeApp, shareNativeFile } from '../lib/native';
 import type { BoardExportPreset, BoardItem, VisionBoard } from '../types/mova';
 import {
   SCRAPBOOK_PAPER_BG,
@@ -550,9 +551,13 @@ export async function exportVisionBoardToPng(
 
     const hdSuffix = options.highDefinition ? '-hd' : '';
     const dataUrl = canvas.toDataURL('image/png');
+    const filename = `mova-vision-board-${board.year}${dims.suffix}${hdSuffix}.png`;
+    if (isNativeApp) {
+      return (await shareNativeFile({ filename, content: dataUrl })) !== 'error';
+    }
     const link = document.createElement('a');
     link.href = dataUrl;
-    link.download = `mova-vision-board-${board.year}${dims.suffix}${hdSuffix}.png`;
+    link.download = filename;
     document.body.appendChild(link);
     link.click();
     link.remove();

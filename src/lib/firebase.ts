@@ -8,12 +8,16 @@ import {
   getAuth,
   reauthenticateWithCredential,
   reauthenticateWithPopup,
+  indexedDBLocalPersistence,
+  initializeAuth,
   sendEmailVerification,
   sendPasswordResetEmail,
+  signInWithCredential,
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
   updateProfile,
+  type AuthCredential,
   type User as FirebaseUser,
 } from 'firebase/auth';
 import {
@@ -27,6 +31,8 @@ import {
   updateDoc,
 } from 'firebase/firestore';
 import { getDefaultFocusYear } from '../config/appConfig';
+import { FirebaseAuthentication } from '@capacitor-firebase/authentication';
+import { isNativeApp } from './native';
 import firebaseConfig from '../../firebase-applet-config.json';
 
 export type ThemeMode = 'light' | 'dark';
@@ -72,7 +78,10 @@ export interface FirestoreErrorInfo {
 
 export const firebaseApp = initializeApp(firebaseConfig);
 export const db = getFirestore(firebaseApp, firebaseConfig.firestoreDatabaseId);
-export const auth = getAuth(firebaseApp);
+// Dentro do app, getAuth() tentaria carregar o pop-up do Google e travaria.
+export const auth = isNativeApp
+  ? initializeAuth(firebaseApp, { persistence: indexedDBLocalPersistence })
+  : getAuth(firebaseApp);
 
 export function handleFirestoreError(
   error: unknown,
@@ -143,7 +152,33 @@ function clampFocusYear(year: number | undefined): number {
   return Math.min(2035, Math.max(2024, rounded));
 }
 
+/** Abre a tela de login do próprio celular e devolve a credencial para o Firebase. */
+async function getNativeCredential(
+  providerId: 'google.com' | 'apple.com',
+): Promise<AuthCredential> {
+  try {
+    if (providerId === 'google.com') {
+      const { credential } = await FirebaseAuthentication.signInWithGoogle();
+      return GoogleAuthProvider.credential(credential?.idToken, credential?.accessToken);
+    }
+    const { credential } = await FirebaseAuthentication.signInWithApple();
+    return new OAuthProvider('apple.com').credential({
+      idToken: credential?.idToken,
+      rawNonce: credential?.nonce,
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (/cancel/i.test(message)) {
+      throw Object.assign(new Error(message), { code: 'auth/popup-closed-by-user' });
+    }
+    throw error;
+  }
+}
+
 export async function signInWithGoogle(): Promise<FirebaseUser> {
+  if (isNativeApp) {
+    return (await signInWithCredential(auth, await getNativeCredential('google.com'))).user;
+  }
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
   const cred = await signInWithPopup(auth, provider);
@@ -151,6 +186,9 @@ export async function signInWithGoogle(): Promise<FirebaseUser> {
 }
 
 export async function signInWithApple(): Promise<FirebaseUser> {
+  if (isNativeApp) {
+    return (await signInWithCredential(auth, await getNativeCredential('apple.com'))).user;
+  }
   const provider = new OAuthProvider('apple.com');
   provider.addScope('email');
   provider.addScope('name');
@@ -205,6 +243,10 @@ async function confirmIdentity(user: FirebaseUser, password?: string): Promise<v
   }
   const lastSignIn = Date.parse(user.metadata.lastSignInTime ?? '');
   if (Date.now() - lastSignIn < RECENT_LOGIN_MS) return;
+  if (isNativeApp) {
+    await reauthenticateWithCredential(user, await getNativeCredential(providerId));
+    return;
+  }
   await reauthenticateWithPopup(
     user,
     providerId === 'google.com' ? new GoogleAuthProvider() : new OAuthProvider('apple.com'),

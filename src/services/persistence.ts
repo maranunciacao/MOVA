@@ -1,9 +1,11 @@
+import { isNativeApp } from '../lib/native';
 import type { MovaDatabase } from '../types/mova';
+import { clearNativeStore, readNativeStore, writeNativeStore } from './nativeStore';
 
 /**
  * Single asynchronous layer between the app and wherever the data is kept.
- * Today that is IndexedDB, with localStorage as a fallback. To move to another
- * store (for example SQLite in a mobile app), only this file needs to change.
+ * In the browser that is IndexedDB, with localStorage as a fallback. In the
+ * iPhone and Android app it is a file, see nativeStore.ts.
  */
 
 const LEGACY_KEY = 'mova_app_db_v1';
@@ -91,6 +93,8 @@ function readLegacy(): unknown {
  * from scratch on top of it.
  */
 export async function readPersisted(): Promise<unknown> {
+  if (isNativeApp) return readNativeStore();
+
   let migrated = false;
   try {
     migrated = window.localStorage.getItem(MIGRATED_KEY) === '1';
@@ -125,6 +129,14 @@ export function writePersisted(db: MovaDatabase): void {
   lastWriteSeq += 1;
   const seq = lastWriteSeq;
 
+  if (isNativeApp) {
+    writeNativeStore(db).then(
+      () => reportWrite(seq, 'ok'),
+      () => reportWrite(seq, 'failed'),
+    );
+    return;
+  }
+
   if (!usesIndexedDb) {
     try {
       window.localStorage.setItem(LEGACY_KEY, JSON.stringify(db));
@@ -152,7 +164,9 @@ export function writePersisted(db: MovaDatabase): void {
 export async function clearPersisted(): Promise<void> {
   lastWriteSeq += 1;
   const seq = lastWriteSeq;
-  if (usesIndexedDb) {
+  if (isNativeApp) {
+    await clearNativeStore();
+  } else if (usesIndexedDb) {
     await idbWrite((store) => store.delete(IDB_KEY));
   }
   const keys = Object.keys(window.localStorage).filter((key) => key.startsWith('mova_'));

@@ -1,3 +1,4 @@
+import { isAndroidApp } from '../lib/native';
 import { useState, type FormEvent } from 'react';
 import { ArrowLeft, Loader2, Mail, Moon, ShieldCheck, Sun } from 'lucide-react';
 import type { User as FirebaseUser } from 'firebase/auth';
@@ -174,7 +175,7 @@ export function AuthPage({
   };
 
   return (
-    <div className="min-h-dvh bg-[#F5EFE9] text-[#383331] grid grid-cols-1 lg:grid-cols-[1.05fr_0.95fr]">
+    <div className="min-h-dvh bg-[#F5EFE9] text-[#383331] pt-safe grid grid-cols-1 lg:grid-cols-[1.05fr_0.95fr]">
       {/* Left Column: Welcome & Account Access */}
       <div className="flex flex-col justify-between p-6 sm:p-10 lg:p-14 max-w-xl w-full mx-auto">
         <header className="flex items-center justify-between gap-3">
@@ -242,19 +243,21 @@ export function AuthPage({
                   <span>Continuar com Google</span>
                 </button>
 
-                <button
-                  type="button"
-                  disabled={isBusy}
-                  onClick={() => void handleAppleLogin()}
-                  className="w-full min-h-[48px] px-5 rounded-[12px] bg-[#383331] hover:opacity-92 text-[#FFFFFF] text-sm font-medium inline-flex items-center justify-center gap-2.5 transition-opacity disabled:opacity-60 cursor-pointer"
-                >
-                  {loading === 'apple' ? (
-                    <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-                  ) : (
-                    <AppleIcon />
-                  )}
-                  <span>Continuar com Apple</span>
-                </button>
+                {!isAndroidApp && (
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() => void handleAppleLogin()}
+                    className="w-full min-h-[48px] px-5 rounded-[12px] bg-[#383331] hover:opacity-92 text-[#FFFFFF] text-sm font-medium inline-flex items-center justify-center gap-2.5 transition-opacity disabled:opacity-60 cursor-pointer"
+                  >
+                    {loading === 'apple' ? (
+                      <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <AppleIcon />
+                    )}
+                    <span>Continuar com Apple</span>
+                  </button>
+                )}
 
                 <div className="flex items-center gap-3 py-1" aria-hidden="true">
                   <span className="h-px flex-1 bg-[#E5D8D3]" />

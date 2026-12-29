@@ -1,3 +1,4 @@
+import { isNativeApp, shareNativeFile } from '../lib/native';
 import type { BoardItem, Goal } from '../types/mova';
 
 export type CalendarEventKind = 'next_step' | 'deadline';
@@ -256,6 +257,10 @@ export function buildIcsContent(payload: GoalCalendarPayload): string {
 export function downloadIcsFile(payload: GoalCalendarPayload): void {
   if (typeof document === 'undefined') return;
   const ics = buildIcsContent(payload);
+  if (isNativeApp) {
+    void shareNativeFile({ filename: payload.filename, content: ics, title: payload.title });
+    return;
+  }
   const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');

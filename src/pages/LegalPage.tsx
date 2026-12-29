@@ -19,7 +19,7 @@ export function LegalPage({
   const isPrivacy = kind === 'privacidade';
 
   return (
-    <div className="min-h-dvh bg-[#F5EFE9] text-[#383331] py-8 px-6 sm:px-10">
+    <div className="min-h-dvh bg-[#F5EFE9] text-[#383331] pt-[calc(2rem+var(--mova-safe-top))] pb-8 px-6 sm:px-10">
       <div className="max-w-3xl mx-auto space-y-6 animate-mova-in">
         {/* Header Bar */}
         <header className="flex flex-wrap items-center justify-between gap-4">

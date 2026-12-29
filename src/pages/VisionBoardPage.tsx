@@ -39,7 +39,7 @@ import {
   X,
 } from 'lucide-react';
 import { FilterChipsRail } from '../components/FilterChipsRail';
-import { SafeImage } from '../components/SafeImage';
+import { SafeImage, getThumbUrl } from '../components/SafeImage';
 import {
   CURATED_FILTER_OPTIONS,
   CURATED_LIBRARY,
@@ -2576,8 +2576,8 @@ export function VisionBoardPage({
                               className="aspect-[4/3] w-full overflow-hidden bg-[#E8D5D0] relative"
                             >
                               <SafeImage
-                                src={libItem.photoUrl}
-                                fallbackUrl={libItem.fallbackUrl}
+                                src={getThumbUrl(libItem.photoUrl)}
+                                fallbackUrl={libItem.fallbackUrl ?? libItem.photoUrl}
                                 alt={libItem.title}
                                 fallbackTitle={libItem.title}
                                 className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.04]"
@@ -2844,7 +2844,7 @@ export function VisionBoardPage({
                               : 'border-transparent hover:border-[#E8D5D0]'
                           }`}
                         >
-                          <img src={asset.url} alt={asset.label} className="w-full h-12 object-cover" />
+                          <img src={getThumbUrl(asset.url)} alt={asset.label} className="w-full h-12 object-cover" />
                         </button>
                       ))}
                     </div>

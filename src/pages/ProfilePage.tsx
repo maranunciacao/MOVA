@@ -1,17 +1,23 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
+  Camera,
   Download,
   EyeOff,
   FileText,
   LogOut,
+  Moon,
   RotateCcw,
   ShieldCheck,
+  Sun,
   Trash2,
   Upload,
   X,
 } from 'lucide-react';
 import { APP_META, ENABLE_PREMIUM_PAYWALL } from '../config/appConfig';
 import { getPremiumPricingSummary } from '../components/PaywallModal';
+import { useTheme } from '../contexts/ThemeContext';
+import { getProviderDisplayName, type AuthProviderId } from '../lib/firebase';
+import { compressImageFileToDataUrl } from '../utils/exportBoardPng';
 import {
   exportDatabaseJson,
   getActiveUser,
@@ -22,9 +28,12 @@ import type { MovaDatabase, PaywallReason, PlanTier } from '../types/mova';
 
 interface ProfilePageProps {
   db: MovaDatabase;
+  connectedProvider: AuthProviderId | null;
+  emailVerified?: boolean;
   onUpdateUser: (updates: {
     name?: string;
     email?: string;
+    avatar_url?: string | null;
     intention_phrase?: string;
     focus_year?: number;
     privacy_mask_enabled?: boolean;
@@ -40,6 +49,8 @@ interface ProfilePageProps {
 
 export function ProfilePage({
   db,
+  connectedProvider,
+  emailVerified = true,
   onUpdateUser,
   onSetPlan,
   onOpenPaywall,
@@ -49,21 +60,25 @@ export function ProfilePage({
   onResetAll,
   onDeleteAccountAndData,
 }: ProfilePageProps) {
+  const { isDark, setTheme } = useTheme();
   const user = getActiveUser(db);
   const isPremium = isPremiumUser(user);
   const pricing = getPremiumPricingSummary();
+  const providerLabel = getProviderDisplayName(connectedProvider);
   const importInputRef = useRef<HTMLInputElement>(null);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
 
   const [name, setName] = useState(user.name);
   const [email, setEmail] = useState(user.email);
   const [intention, setIntention] = useState(user.intention_phrase);
   const [focusYear, setFocusYear] = useState(String(user.focus_year));
   const [savedMsg, setSavedMsg] = useState('');
+  const [avatarNotice, setAvatarNotice] = useState('');
   const [backupNotice, setBackupNotice] = useState<{ kind: 'ok' | 'error'; text: string } | null>(
     null,
   );
-  const [confirmReset, setConfirmReset] = useState(false);
-  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [dangerAction, setDangerAction] = useState<'reset' | 'delete' | null>(null);
+  const [confirmStep, setConfirmStep] = useState<1 | 2>(1);
 
   useEffect(() => {
     setName(user.name);
@@ -73,15 +88,53 @@ export function ProfilePage({
   }, [user.name, user.email, user.intention_phrase, user.focus_year]);
 
   useEffect(() => {
-    if (!isDeleteModalOpen) return;
+    if (!dangerAction) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setIsDeleteModalOpen(false);
+      if (event.key === 'Escape') {
+        setDangerAction(null);
+        setConfirmStep(1);
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isDeleteModalOpen]);
+  }, [dangerAction]);
 
   const initial = (name.trim()[0] || user.name.trim()[0] || 'M').toUpperCase();
+
+  const openDangerModal = (action: 'reset' | 'delete') => {
+    setDangerAction(action);
+    setConfirmStep(1);
+  };
+
+  const closeDangerModal = () => {
+    setDangerAction(null);
+    setConfirmStep(1);
+  };
+
+  const handleAvatarChange = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setAvatarNotice('Escolha um arquivo de imagem (JPG, PNG ou WebP).');
+      return;
+    }
+    try {
+      const dataUrl = await compressImageFileToDataUrl(file, 320);
+      onUpdateUser({ avatar_url: dataUrl });
+      setAvatarNotice('Foto de perfil atualizada.');
+      window.setTimeout(() => setAvatarNotice(''), 3000);
+    } catch {
+      setAvatarNotice('Não foi possível carregar esta imagem. Tente outra foto.');
+    } finally {
+      if (avatarInputRef.current) avatarInputRef.current.value = '';
+    }
+  };
+
+  const handleRemoveAvatar = () => {
+    onUpdateUser({ avatar_url: null });
+    setAvatarNotice('Foto removida. Voltamos às suas iniciais.');
+    window.setTimeout(() => setAvatarNotice(''), 3000);
+  };
 
   const handleSave = (event: FormEvent) => {
     event.preventDefault();
@@ -225,6 +278,73 @@ export function ProfilePage({
         </section>
       )}
 
+      {/* Appearance & Account Connection Card */}
+      <section aria-labelledby="appearance-heading" className="mova-card p-6 sm:p-8 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <p
+              id="appearance-heading"
+              className="text-[11px] font-semibold tracking-[0.18em] text-[#B98283]"
+            >
+              APARÊNCIA
+            </p>
+            <h2 className="font-serif text-[26px] font-medium text-[#383331] leading-tight">
+              Escolha o clima do seu espaço
+            </h2>
+            <p className="text-sm text-[#80636A] leading-relaxed">
+              Alterne entre o modo claro em linho e o modo noturno acolhedor. As cores do seu Vision Board continuam fiéis ao papel.
+            </p>
+          </div>
+
+          <div
+            role="group"
+            aria-label="Tema de aparência"
+            className="inline-flex items-center p-1 rounded-[12px] bg-[#F5EFE9] border border-[#ECE2DD] shrink-0 self-start sm:self-center"
+          >
+            <button
+              type="button"
+              onClick={() => setTheme('light')}
+              aria-pressed={!isDark}
+              className={`min-h-[40px] px-4 rounded-[9px] text-sm inline-flex items-center gap-2 transition-colors cursor-pointer ${
+                !isDark
+                  ? 'bg-[#FFFFFF] text-[#383331] font-medium shadow-xs'
+                  : 'text-[#80636A] hover:text-[#383331]'
+              }`}
+            >
+              <Sun className="w-4 h-4 text-[#B98283]" strokeWidth={1.75} aria-hidden="true" />
+              <span>Claro</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setTheme('dark')}
+              aria-pressed={isDark}
+              className={`min-h-[40px] px-4 rounded-[9px] text-sm inline-flex items-center gap-2 transition-colors cursor-pointer ${
+                isDark
+                  ? 'bg-[#B98283] text-[#FFFFFF] font-medium shadow-xs'
+                  : 'text-[#80636A] hover:text-[#383331]'
+              }`}
+            >
+              <Moon className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+              <span>Noturno</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="pt-4 border-t border-[#ECE2DD] flex flex-wrap items-center justify-between gap-2 text-xs text-[#80636A]">
+          <span>
+            Acesso atual:{' '}
+            <strong className="font-medium text-[#383331]">
+              {connectedProvider ? `Conectada via ${providerLabel}` : 'Modo local (sem login)'}
+            </strong>
+          </span>
+          {connectedProvider === 'password' && !emailVerified && (
+            <span className="text-[#965F61]">
+              Confirme seu e-mail para sincronizar sua aparência entre aparelhos.
+            </span>
+          )}
+        </div>
+      </section>
+
       {/* Dedicated LGPD Privacy & Quick Visual Masking Card */}
       <section aria-labelledby="privacy-lgpd-heading" className="mova-card p-6 sm:p-8 space-y-5">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -286,17 +406,67 @@ export function ProfilePage({
       <div className="grid grid-cols-1 lg:grid-cols-[1.2fr_0.8fr] gap-6 items-start">
         {/* Profile Form */}
         <form onSubmit={handleSave} className="mova-card p-6 sm:p-8 space-y-5">
-          <div className="flex items-center gap-4 pb-4 border-b border-[#ECE2DD]">
-            <span className="w-14 h-14 rounded-full bg-[#E8D5D0] text-[#383331] font-serif text-2xl font-semibold flex items-center justify-center shrink-0">
-              {initial}
-            </span>
-            <div>
-              <h2 className="font-serif text-[26px] font-medium text-[#383331] leading-tight">
+          <div className="flex flex-wrap items-center gap-4 pb-4 border-b border-[#ECE2DD]">
+            <input
+              ref={avatarInputRef}
+              type="file"
+              accept="image/*"
+              onChange={handleAvatarChange}
+              className="hidden"
+            />
+            <div className="relative shrink-0">
+              {user.avatar_url ? (
+                <img
+                  src={user.avatar_url}
+                  alt={user.name || 'Foto de perfil'}
+                  className="w-16 h-16 rounded-full object-cover border border-[#E5D8D3]"
+                />
+              ) : (
+                <span className="w-16 h-16 rounded-full bg-[#E8D5D0] text-[#383331] font-serif text-2xl font-semibold flex items-center justify-center border border-[#E5D8D3]">
+                  {initial}
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={() => avatarInputRef.current?.click()}
+                aria-label={user.avatar_url ? 'Trocar foto de perfil' : 'Enviar foto de perfil'}
+                title={user.avatar_url ? 'Trocar foto' : 'Enviar foto'}
+                className="absolute -bottom-0.5 -right-0.5 w-7 h-7 rounded-full bg-[#FFFFFF] border border-[#E5D8D3] shadow-sm flex items-center justify-center text-[#80636A] hover:text-[#B98283] cursor-pointer"
+              >
+                <Camera className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="min-w-0 flex-1 space-y-1">
+              <h2 className="font-serif text-[26px] font-medium text-[#383331] leading-tight truncate">
                 {user.name || 'Seu espaço'}
               </h2>
               <p className="text-xs text-[#80636A]">
                 {user.email || 'Perfil local no dispositivo'} · Ciclo {user.focus_year}
               </p>
+              <div className="flex flex-wrap items-center gap-3 pt-0.5 text-xs">
+                <button
+                  type="button"
+                  onClick={() => avatarInputRef.current?.click()}
+                  className="font-medium text-[#965F61] hover:text-[#383331] underline underline-offset-4 cursor-pointer"
+                >
+                  {user.avatar_url ? 'Trocar foto' : 'Adicionar foto'}
+                </button>
+                {user.avatar_url && (
+                  <button
+                    type="button"
+                    onClick={handleRemoveAvatar}
+                    className="text-[#80636A] hover:text-[#383331] underline underline-offset-4 cursor-pointer"
+                  >
+                    Remover foto
+                  </button>
+                )}
+              </div>
+              {avatarNotice && (
+                <p role="status" className="text-xs text-[#965F61] animate-mova-in">
+                  {avatarNotice}
+                </p>
+              )}
             </div>
           </div>
 
@@ -440,47 +610,11 @@ export function ProfilePage({
                 {backupNotice.text}
               </p>
             )}
-
-            {confirmReset ? (
-              <div className="p-4 rounded-[12px] bg-[#FAF6F2] border border-[#E5D8D3] space-y-3">
-                <p className="text-xs text-[#383331] leading-relaxed">
-                  Deseja restaurar os exemplos iniciais do MOVA? Esta ação substitui seus registros atuais neste dispositivo.
-                </p>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onResetAll();
-                      setConfirmReset(false);
-                    }}
-                    className="flex-1 min-h-[40px] rounded-[10px] bg-[#965F61] text-[#FFFFFF] text-xs font-medium cursor-pointer"
-                  >
-                    Confirmar
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setConfirmReset(false)}
-                    className="flex-1 min-h-[40px] rounded-[10px] border border-[#E5D8D3] bg-[#FFFFFF] text-[#80636A] text-xs font-medium cursor-pointer"
-                  >
-                    Cancelar
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setConfirmReset(true)}
-                className="w-full min-h-[44px] rounded-[12px] border border-[#E5D8D3] hover:bg-[#FAF6F2] text-[#80636A] text-sm font-medium inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
-              >
-                <RotateCcw className="w-4 h-4" strokeWidth={1.7} aria-hidden="true" />
-                Restaurar dados iniciais
-              </button>
-            )}
           </div>
         </section>
       </div>
 
-      {/* Legal & Account Deletion Section */}
+      {/* Legal Documents */}
       <section aria-labelledby="legal-heading" className="mova-card p-6 sm:p-8 space-y-5">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-1">
@@ -523,51 +657,100 @@ export function ProfilePage({
             </a>
           </div>
         </div>
+      </section>
 
-        <div className="pt-5 border-t border-[#ECE2DD] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-0.5 max-w-xl">
-            <p className="text-sm font-medium text-[#383331]">
-              Exclusão definitiva de conta e dados
-            </p>
-            <p className="text-xs text-[#80636A] leading-relaxed">
-              Apaga imediatamente todos os seus quadros, fotos enviadas, metas, etapas, revisões semanais, registros do diário e preferências salvas neste dispositivo.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setIsDeleteModalOpen(true)}
-            className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 rounded-[12px] border border-[#965F61]/55 bg-[#FBF3F3] hover:bg-[#F5E3E3] text-[#965F61] text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+      {/* Calm Account & Local Data Management Section */}
+      <section
+        aria-labelledby="data-reset-heading"
+        className="mt-6 rounded-[18px] bg-[#FAF6F2] border border-[#E5D8D3] p-6 sm:p-8 space-y-5"
+      >
+        <div className="space-y-1">
+          <p
+            id="data-reset-heading"
+            className="text-[11px] font-semibold tracking-[0.18em] text-[#80636A]"
           >
-            <Trash2 className="w-4 h-4" strokeWidth={1.7} aria-hidden="true" />
-            <span>Excluir minha conta e todos os dados</span>
-          </button>
+            GERENCIAR DADOS
+          </p>
+          <h2 className="font-serif text-[24px] font-medium text-[#383331] leading-tight">
+            Recomeçar ou limpar este dispositivo
+          </h2>
+          <p className="text-sm text-[#80636A] leading-relaxed">
+            Se precisar reorganizar seu espaço do zero, recomendamos baixar uma cópia JSON antes de continuar.
+          </p>
+        </div>
+
+        <div className="divide-y divide-[#ECE2DD] pt-1">
+          <div className="py-4 first:pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-0.5 max-w-xl">
+              <p className="text-sm font-medium text-[#383331]">Restaurar exemplos iniciais</p>
+              <p className="text-xs text-[#80636A] leading-relaxed">
+                Substitui os registros atuais pelos exemplos originais do MOVA neste dispositivo.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => openDangerModal('reset')}
+              className="inline-flex items-center justify-center gap-2 min-h-[42px] px-4 rounded-[12px] border border-[#E5D8D3] bg-[#FFFFFF] hover:bg-[#F2E8E4] text-[#383331] text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <RotateCcw className="w-4 h-4 text-[#80636A]" strokeWidth={1.7} aria-hidden="true" />
+              <span>Restaurar exemplos</span>
+            </button>
+          </div>
+
+          <div className="py-4 last:pb-1 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-0.5 max-w-xl">
+              <p className="text-sm font-medium text-[#383331]">
+                Excluir conta e dados locais
+              </p>
+              <p className="text-xs text-[#80636A] leading-relaxed">
+                Remove os quadros, fotos, metas, etapas, revisões, páginas do diário e preferências salvas neste aparelho.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => openDangerModal('delete')}
+              className="inline-flex items-center justify-center gap-2 min-h-[42px] px-4 rounded-[12px] border border-[#B98283]/45 bg-[#FFFFFF] hover:bg-[#FBF3F3] text-[#965F61] text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Trash2 className="w-4 h-4" strokeWidth={1.7} aria-hidden="true" />
+              <span>Excluir dados</span>
+            </button>
+          </div>
         </div>
       </section>
 
-      {/* Confirmation Modal: Delete Account & All Data */}
-      {isDeleteModalOpen && (
+      {/* Calm Double Confirmation Modal (2 Steps) */}
+      {dangerAction && (
         <div
           role="dialog"
           aria-modal="true"
-          aria-labelledby="delete-account-modal-title"
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#383331]/45 backdrop-blur-xs p-0 sm:p-4"
+          aria-labelledby="danger-modal-title"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#383331]/40 backdrop-blur-xs p-0 sm:p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) closeDangerModal();
+          }}
         >
           <div className="bg-[#FFFFFF] w-full sm:max-w-md rounded-t-[24px] sm:rounded-[20px] p-6 sm:p-7 space-y-5 shadow-xl animate-mova-in">
             <div className="flex items-start justify-between gap-3">
               <div className="space-y-1">
-                <p className="text-[11px] font-semibold tracking-[0.16em] uppercase text-[#965F61]">
-                  Ação irreversível
+                <p className="text-[11px] font-semibold tracking-[0.16em] uppercase text-[#80636A]">
+                  Passo {confirmStep} de 2
                 </p>
                 <h2
-                  id="delete-account-modal-title"
-                  className="font-serif text-[26px] font-medium leading-tight text-[#383331]"
+                  id="danger-modal-title"
+                  className="font-serif text-[25px] font-medium leading-tight text-[#383331]"
                 >
-                  Excluir minha conta e todos os dados?
+                  {dangerAction === 'reset'
+                    ? confirmStep === 1
+                      ? 'Restaurar exemplos iniciais?'
+                      : 'Confirmar restauração?'
+                    : confirmStep === 1
+                      ? 'Excluir conta e dados locais?'
+                      : 'Confirmar exclusão?'}
                 </h2>
               </div>
               <button
                 type="button"
-                onClick={() => setIsDeleteModalOpen(false)}
+                onClick={closeDangerModal}
                 aria-label="Fechar confirmação"
                 className="min-w-[40px] min-h-[40px] rounded-full flex items-center justify-center text-[#80636A] hover:bg-[#F5EFE9] shrink-0 cursor-pointer"
               >
@@ -575,33 +758,80 @@ export function ProfilePage({
               </button>
             </div>
 
-            <p className="text-sm text-[#80636A] leading-relaxed">
-              Todos os seus Vision Boards, imagens enviadas, metas, etapas, revisões semanais, páginas do diário e preferências salvas neste dispositivo serão apagados permanentemente e você voltará para a tela inicial.
-            </p>
+            {confirmStep === 1 ? (
+              <>
+                <p className="text-sm text-[#80636A] leading-relaxed">
+                  {dangerAction === 'reset'
+                    ? 'Seus quadros, metas, etapas e registros atuais serão substituídos pelos exemplos iniciais do MOVA neste dispositivo.'
+                    : 'Os Vision Boards, fotos, metas, etapas, revisões, páginas do diário e preferências deste dispositivo serão removidos.'}
+                </p>
+                <div className="p-3.5 rounded-[12px] bg-[#FAF6F2] border border-[#ECE2DD] space-y-2.5">
+                  <p className="text-xs text-[#80636A] leading-relaxed">
+                    Quer guardar seus registros antes? Baixe uma cópia JSON agora.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleExport}
+                    className="inline-flex items-center gap-1.5 text-xs font-medium text-[#965F61] underline underline-offset-4 hover:text-[#383331] cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Exportar cópia JSON antes</span>
+                  </button>
+                </div>
 
-            <p className="text-xs text-[#80636A] leading-relaxed p-3 rounded-[10px] bg-[#FAF6F2] border border-[#ECE2DD]">
-              Recomendamos exportar uma cópia JSON antes de confirmar, caso deseje guardar seus registros.
-            </p>
+                <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={closeDangerModal}
+                    className="min-h-[44px] px-5 rounded-[12px] border border-[#E5D8D3] bg-[#FFFFFF] hover:bg-[#FAF6F2] text-sm font-medium text-[#383331] cursor-pointer"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmStep(2)}
+                    className="min-h-[44px] px-5 rounded-[12px] border border-[#B98283]/50 bg-[#F2E8E4] hover:bg-[#E8D5D0] text-sm font-medium text-[#383331] cursor-pointer"
+                  >
+                    Continuar
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <p className="text-sm text-[#80636A] leading-relaxed p-3.5 rounded-[12px] bg-[#FAF6F2] border border-[#ECE2DD]">
+                  {dangerAction === 'reset'
+                    ? 'Ao confirmar, seus registros locais serão substituídos pelos exemplos iniciais e não será possível desfazer.'
+                    : 'Ao confirmar, tudo o que está salvo neste dispositivo será removido e você voltará para a tela inicial.'}
+                </p>
 
-            <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 pt-1">
-              <button
-                type="button"
-                onClick={() => setIsDeleteModalOpen(false)}
-                className="min-h-[44px] px-5 rounded-[12px] border border-[#E5D8D3] bg-[#FFFFFF] hover:bg-[#FAF6F2] text-sm font-medium text-[#383331] cursor-pointer"
-              >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setIsDeleteModalOpen(false);
-                  onDeleteAccountAndData();
-                }}
-                className="min-h-[44px] px-5 rounded-[12px] bg-[#965F61] hover:bg-[#7F4D4F] text-sm font-medium text-[#FFFFFF] cursor-pointer"
-              >
-                Sim, apagar tudo
-              </button>
-            </div>
+                <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmStep(1)}
+                    className="min-h-[44px] px-5 rounded-[12px] border border-[#E5D8D3] bg-[#FFFFFF] hover:bg-[#FAF6F2] text-sm font-medium text-[#383331] cursor-pointer"
+                  >
+                    Voltar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const action = dangerAction;
+                      closeDangerModal();
+                      if (action === 'reset') {
+                        onResetAll();
+                      } else {
+                        onDeleteAccountAndData();
+                      }
+                    }}
+                    className="min-h-[44px] px-5 rounded-[12px] bg-[#B98283] hover:bg-[#A56E6F] text-sm font-medium text-[#FFFFFF] cursor-pointer"
+                  >
+                    {dangerAction === 'reset'
+                      ? 'Sim, restaurar'
+                      : 'Sim, excluir dados'}
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         </div>
       )}

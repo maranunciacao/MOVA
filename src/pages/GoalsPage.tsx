@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   Award,
   Calendar,
@@ -10,6 +10,7 @@ import {
   Link2,
   ListChecks,
   Lock,
+  MoreVertical,
   Pause,
   Pencil,
   Play,
@@ -19,6 +20,7 @@ import {
   X,
 } from 'lucide-react';
 import { ENABLE_PREMIUM_PAYWALL } from '../config/appConfig';
+import { FilterChipsRail } from '../components/FilterChipsRail';
 import { QuarterFocusCard } from '../components/QuarterFocusCard';
 import { SafeImage } from '../components/SafeImage';
 import { UpcomingDeadlinesBanner } from '../components/UpcomingDeadlinesBanner';
@@ -167,6 +169,39 @@ export function GoalsPage({
   const [editingStepTitle, setEditingStepTitle] = useState('');
   const [roadmapFeedbackByGoal, setRoadmapFeedbackByGoal] = useState<Record<string, string>>({});
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [openMenuGoalId, setOpenMenuGoalId] = useState<string | null>(null);
+  const [detailsGoalId, setDetailsGoalId] = useState<string | null>(null);
+  const menuContainerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!openMenuGoalId) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (menuContainerRef.current && !menuContainerRef.current.contains(e.target as Node)) {
+        setOpenMenuGoalId(null);
+      }
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpenMenuGoalId(null);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleEsc);
+    };
+  }, [openMenuGoalId]);
+
+  useEffect(() => {
+    if (!detailsGoalId) return;
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setDetailsGoalId(null);
+        setConfirmDeleteId(null);
+      }
+    };
+    document.addEventListener('keydown', handleEsc);
+    return () => document.removeEventListener('keydown', handleEsc);
+  }, [detailsGoalId]);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingGoalId, setEditingGoalId] = useState<string | null>(null);
@@ -510,11 +545,7 @@ export function GoalsPage({
       </header>
 
       {/* Category Filter */}
-      <div
-        role="group"
-        aria-label="Filtrar metas por categoria"
-        className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1"
-      >
+      <FilterChipsRail ariaLabel="Filtrar metas por categoria" fadeColor="#F5EFE9">
         {(['Todas', ...GOAL_CATEGORIES] as const).map((cat) => {
           const active = selectedCategory === cat;
           return (
@@ -532,7 +563,7 @@ export function GoalsPage({
             </button>
           );
         })}
-      </div>
+      </FilterChipsRail>
 
       {/* Inline Feedback Banner */}
       {feedbackMessage && (
@@ -602,15 +633,17 @@ export function GoalsPage({
             const formattedCurrent = new Intl.NumberFormat('pt-BR').format(currentVal);
             const formattedTarget = new Intl.NumberFormat('pt-BR').format(targetVal);
             const stepCalendarPayload = buildGoalCalendarPayload(goal, db.board_items, 'next_step');
-            const deadlineCalendarPayload = buildGoalCalendarPayload(goal, db.board_items, 'deadline');
             const stepGcalUrl = buildGoogleCalendarUrl(stepCalendarPayload);
-            const deadlineGcalUrl = buildGoogleCalendarUrl(deadlineCalendarPayload);
+            const linkedItem = goal.board_item_id
+              ? db.board_items.find((i) => i.id === goal.board_item_id)
+              : null;
+            const isMenuOpen = openMenuGoalId === goal.id;
 
             return (
-              <article key={goal.id} className="mova-card overflow-hidden">
-                <div className="p-6 space-y-4">
+              <article key={goal.id} className="mova-card overflow-visible relative">
+                <div className="p-5 sm:p-6 space-y-3.5">
                   <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-start gap-3.5 min-w-0 flex-1">
+                    <div className="flex items-start gap-3 min-w-0 flex-1">
                       <button
                         type="button"
                         onClick={() =>
@@ -630,182 +663,208 @@ export function GoalsPage({
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#80636A]">
                           <span>{goal.category}</span>
                           <span aria-hidden="true">·</span>
-                          <span>{STATUS_LABELS[goal.status]}</span>
-                          <span aria-hidden="true">·</span>
-                          <span>Prioridade {PRIORITY_LABELS[goal.priority].toLowerCase()}</span>
-                          <span aria-hidden="true">·</span>
                           <span className="tabular-nums">{formatDatePtBr(goal.target_date)}</span>
+                          {goalPrivate && (
+                            <span
+                              title="Meta privada"
+                              aria-label="Meta privada"
+                              className="inline-flex items-center text-[#B98283]"
+                            >
+                              <Lock className="w-3 h-3" aria-hidden="true" />
+                            </span>
+                          )}
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2">
                           <h2
-                            className={`font-serif text-[25px] font-medium leading-snug ${
+                            onClick={() => setDetailsGoalId(goal.id)}
+                            className={`font-serif text-[23px] sm:text-[25px] font-medium leading-snug cursor-pointer hover:text-[#965F61] transition-colors ${
                               isDone ? 'line-through text-[#80636A]' : 'text-[#383331]'
                             }`}
                           >
                             {goal.title}
                           </h2>
                           {isDone && (
-                            <>
-                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-[8px] bg-[#E8D5D0] text-[#383331] text-[11px] font-medium whitespace-nowrap">
-                                <Award className="w-3.5 h-3.5 text-[#965F61]" aria-hidden="true" />
-                                Conquistado
-                                {goal.completed_at ? ` · ${formatDatePtBr(goal.completed_at)}` : ''}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => onShareAchievement(goal.id)}
-                                className="inline-flex items-center gap-1.5 min-h-[32px] px-3 rounded-[10px] bg-[#F2E8E4] hover:bg-[#E8D5D0] text-[#383331] text-xs font-medium transition-colors whitespace-nowrap cursor-pointer"
-                              >
-                                <Share2 className="w-3.5 h-3.5 text-[#B98283]" strokeWidth={1.8} aria-hidden="true" />
-                                <span>Compartilhar</span>
-                              </button>
-                            </>
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[8px] bg-[#E8D5D0] text-[#383331] text-[11px] font-medium whitespace-nowrap">
+                              <Award className="w-3 h-3 text-[#965F61]" aria-hidden="true" />
+                              Conquistado
+                            </span>
                           )}
                           {isPaused && (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-[8px] bg-[#F5EFE9] border border-[#E5D8D3] text-[#80636A] text-[11px] font-medium whitespace-nowrap">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[8px] bg-[#F5EFE9] border border-[#E5D8D3] text-[#80636A] text-[11px] font-medium whitespace-nowrap">
                               <Pause className="w-3 h-3 text-[#80636A]" aria-hidden="true" />
-                              Em pausa gentil
+                              Em pausa
                             </span>
                           )}
                         </div>
-
-                        {isPaused && (
-                          <div className="flex flex-wrap items-center gap-3 pt-0.5">
-                            <p className="text-xs text-[#80636A]">
-                              Tudo bem ajustar o ritmo. Você pode retomar quando fizer sentido.
-                            </p>
-                            <button
-                              type="button"
-                              onClick={() => onSetGoalStatus(goal.id, 'in_progress')}
-                              className="inline-flex items-center gap-1 text-xs font-medium text-[#965F61] hover:text-[#383331] underline underline-offset-4 cursor-pointer whitespace-nowrap"
-                            >
-                              <Play className="w-3 h-3" aria-hidden="true" />
-                              Retomar meta
-                            </button>
-                          </div>
-                        )}
-
-                        {goal.description && (
-                          <p className="text-sm text-[#80636A] leading-relaxed">
-                            {goal.description}
-                          </p>
-                        )}
-
-                        {goalPrivate && (
-                          <div className="pt-0.5">
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[8px] bg-[#FAF6F2] border border-[#E5D8D3] text-[11px] font-medium text-[#80636A]">
-                              <Lock className="w-3 h-3 text-[#B98283]" aria-hidden="true" />
-                              Privado · agenda e alertas usam rótulo genérico
-                            </span>
-                          </div>
-                        )}
-
-                        {(goal.completion_criteria || goal.next_15min_step) && (
-                          <div className="mt-2 p-3 rounded-[12px] bg-[#FAF7F4] border border-[#ECE2DD] space-y-1.5 text-xs">
-                            {goal.completion_criteria && (
-                              <p className="text-[#383331] leading-snug">
-                                <span className="font-semibold text-[#80636A]">
-                                  Critério de conclusão:
-                                </span>{' '}
-                                {goal.completion_criteria}
-                              </p>
-                            )}
-                            {goal.next_15min_step && (
-                              <p className="text-[#383331] leading-snug">
-                                <span className="font-semibold text-[#965F61]">
-                                  Próximo passo (15 min):
-                                </span>{' '}
-                                {goal.next_15min_step}
-                              </p>
-                            )}
-                          </div>
-                        )}
-
-                        {!isDone && (
-                          <div className="flex flex-wrap items-center gap-2 pt-2">
-                            <a
-                              href={stepGcalUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1.5 min-h-[34px] px-3 rounded-[10px] bg-[#F2E8E4] hover:bg-[#E8D5D0] text-[#383331] text-xs font-medium transition-colors whitespace-nowrap"
-                            >
-                              <Calendar className="w-3.5 h-3.5 text-[#B98283]" aria-hidden="true" />
-                              <span>Agendar no Google Agenda</span>
-                            </a>
-                            <button
-                              type="button"
-                              onClick={() => downloadIcsFile(stepCalendarPayload)}
-                              aria-label="Baixar arquivo .ics do próximo passo de 15 minutos"
-                              className="inline-flex items-center gap-1 min-h-[34px] px-2.5 rounded-[10px] border border-[#E5D8D3] bg-[#FFFFFF] hover:bg-[#FAF6F2] text-[#80636A] hover:text-[#383331] text-xs cursor-pointer whitespace-nowrap"
-                            >
-                              <Download className="w-3.5 h-3.5" aria-hidden="true" />
-                              <span>.ics</span>
-                            </button>
-                          </div>
-                        )}
-
-                        {(() => {
-                          const linkedItem = goal.board_item_id
-                            ? db.board_items.find((i) => i.id === goal.board_item_id)
-                            : null;
-                          if (!linkedItem) return null;
-                          return (
-                            <div className="pt-1.5 flex items-center gap-2.5">
-                              {linkedItem.image_url ? (
-                                <img
-                                  src={linkedItem.image_url}
-                                  alt={linkedItem.title}
-                                  className="w-8 h-8 rounded-[6px] object-cover border border-[#E5D8D3] shrink-0"
-                                />
-                              ) : (
-                                <span className="w-8 h-8 rounded-[6px] bg-[#F2E8E4] border border-[#E5D8D3] flex items-center justify-center shrink-0">
-                                  <ImageIcon className="w-3.5 h-3.5 text-[#B98283]" aria-hidden="true" />
-                                </span>
-                              )}
-                              <button
-                                type="button"
-                                onClick={() => onOpenBoard(linkedItem.id)}
-                                className="inline-flex items-center gap-1.5 text-xs text-[#965F61] hover:text-[#383331] underline underline-offset-4 cursor-pointer min-w-0"
-                              >
-                                <Link2 className="w-3 h-3 shrink-0" aria-hidden="true" />
-                                <span className="truncate">
-                                  Vinculada ao Vision Board: {linkedItem.title}
-                                </span>
-                              </button>
-                            </div>
-                          );
-                        })()}
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => openEditModal(goal)}
-                        aria-label={`Editar meta ${goal.title}`}
-                        className="min-w-[38px] min-h-[38px] rounded-full flex items-center justify-center text-[#80636A] hover:text-[#383331] hover:bg-[#F5EFE9] transition-colors cursor-pointer"
-                      >
-                        <Pencil className="w-4 h-4" strokeWidth={1.7} aria-hidden="true" />
-                      </button>
+                    <div
+                      className="flex items-center gap-0.5 shrink-0 relative"
+                      ref={isMenuOpen ? menuContainerRef : undefined}
+                    >
                       <button
                         type="button"
                         onClick={() => setExpandedGoalId(isExpanded ? null : goal.id)}
                         aria-expanded={isExpanded}
-                        aria-label={isExpanded ? 'Ocultar etapas' : 'Mostrar etapas'}
-                        className="min-w-[38px] min-h-[38px] rounded-full flex items-center justify-center text-[#80636A] hover:bg-[#F5EFE9] transition-colors cursor-pointer"
+                        aria-label={isExpanded ? 'Ocultar checklist' : 'Mostrar checklist'}
+                        title={isExpanded ? 'Ocultar checklist' : 'Mostrar checklist'}
+                        className="min-w-[36px] min-h-[36px] rounded-full flex items-center justify-center text-[#80636A] hover:bg-[#F5EFE9] transition-colors cursor-pointer"
                       >
                         {isExpanded ? (
-                          <ChevronUp className="w-5 h-5" aria-hidden="true" />
+                          <ChevronUp className="w-4.5 h-4.5" aria-hidden="true" />
                         ) : (
-                          <ChevronDown className="w-5 h-5" aria-hidden="true" />
+                          <ChevronDown className="w-4.5 h-4.5" aria-hidden="true" />
                         )}
                       </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setOpenMenuGoalId(isMenuOpen ? null : goal.id)}
+                        aria-label={`Mais opções para ${goal.title}`}
+                        aria-expanded={isMenuOpen}
+                        aria-haspopup="menu"
+                        className="min-w-[36px] min-h-[36px] rounded-full flex items-center justify-center text-[#80636A] hover:text-[#383331] hover:bg-[#F5EFE9] transition-colors cursor-pointer"
+                      >
+                        <MoreVertical className="w-4 h-4" aria-hidden="true" />
+                      </button>
+
+                      {isMenuOpen && (
+                        <div
+                          role="menu"
+                          className="animate-mova-in absolute right-0 top-[calc(100%+6px)] z-30 w-60 rounded-[14px] bg-[#FFFFFF] border border-[#E5D8D3] shadow-[0_18px_40px_-14px_rgba(56,51,49,0.25)] p-1.5 space-y-0.5"
+                        >
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setOpenMenuGoalId(null);
+                              setDetailsGoalId(goal.id);
+                            }}
+                            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-[10px] text-left text-xs font-medium text-[#383331] hover:bg-[#FAF6F2] cursor-pointer"
+                          >
+                            <ListChecks className="w-4 h-4 text-[#B98283]" aria-hidden="true" />
+                            <span>Ver detalhes e etapas</span>
+                          </button>
+
+                          {!isDone && (
+                            <>
+                              <a
+                                role="menuitem"
+                                href={stepGcalUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={() => setOpenMenuGoalId(null)}
+                                className="w-full flex items-center gap-2.5 px-3 py-2 rounded-[10px] text-left text-xs text-[#383331] hover:bg-[#FAF6F2]"
+                              >
+                                <Calendar className="w-4 h-4 text-[#B98283]" aria-hidden="true" />
+                                <span>Agendar no Google Agenda</span>
+                              </a>
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => {
+                                  setOpenMenuGoalId(null);
+                                  downloadIcsFile(stepCalendarPayload);
+                                }}
+                                className="w-full flex items-center gap-2.5 px-3 py-2 rounded-[10px] text-left text-xs text-[#383331] hover:bg-[#FAF6F2] cursor-pointer"
+                              >
+                                <Download className="w-4 h-4 text-[#80636A]" aria-hidden="true" />
+                                <span>Baixar arquivo .ics</span>
+                              </button>
+                            </>
+                          )}
+
+                          {linkedItem && (
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                setOpenMenuGoalId(null);
+                                onOpenBoard(linkedItem.id);
+                              }}
+                              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-[10px] text-left text-xs text-[#383331] hover:bg-[#FAF6F2] cursor-pointer"
+                            >
+                              <Link2 className="w-4 h-4 text-[#965F61]" aria-hidden="true" />
+                              <span>Ver no Vision Board</span>
+                            </button>
+                          )}
+
+                          {isDone && (
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                setOpenMenuGoalId(null);
+                                onShareAchievement(goal.id);
+                              }}
+                              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-[10px] text-left text-xs text-[#383331] hover:bg-[#FAF6F2] cursor-pointer"
+                            >
+                              <Share2 className="w-4 h-4 text-[#B98283]" aria-hidden="true" />
+                              <span>Compartilhar conquista</span>
+                            </button>
+                          )}
+
+                          <div className="my-1 border-t border-[#ECE2DD]" />
+
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setOpenMenuGoalId(null);
+                              openEditModal(goal);
+                            }}
+                            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-[10px] text-left text-xs text-[#383331] hover:bg-[#FAF6F2] cursor-pointer"
+                          >
+                            <Pencil className="w-4 h-4 text-[#80636A]" aria-hidden="true" />
+                            <span>Editar meta</span>
+                          </button>
+
+                          {!isDone && (
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                setOpenMenuGoalId(null);
+                                onSetGoalStatus(goal.id, isPaused ? 'in_progress' : 'paused');
+                              }}
+                              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-[10px] text-left text-xs text-[#383331] hover:bg-[#FAF6F2] cursor-pointer"
+                            >
+                              {isPaused ? (
+                                <>
+                                  <Play className="w-4 h-4 text-[#B98283]" aria-hidden="true" />
+                                  <span>Retomar meta</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Pause className="w-4 h-4 text-[#80636A]" aria-hidden="true" />
+                                  <span>Pausar com gentileza</span>
+                                </>
+                              )}
+                            </button>
+                          )}
+
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setOpenMenuGoalId(null);
+                              setConfirmDeleteId(goal.id);
+                              setDetailsGoalId(goal.id);
+                            }}
+                            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-[10px] text-left text-xs text-[#965F61] hover:bg-[#FBF3F3] cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" aria-hidden="true" />
+                            <span>Excluir meta</span>
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </div>
 
                   {/* Progress Hairline */}
-                  <div className="space-y-2 pl-9">
+                  <div className="space-y-1.5 pl-9">
                     <div className="h-1.5 w-full rounded-full bg-[#E8D5D0]/70 overflow-hidden">
                       <div
                         className={`h-full rounded-full transition-all duration-300 ${
@@ -814,379 +873,70 @@ export function GoalsPage({
                         style={{ width: `${progress}%` }}
                       />
                     </div>
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#80636A] tabular-nums">
+                    <div className="flex items-center justify-between gap-2 text-xs text-[#80636A] tabular-nums">
                       <span>
                         {isNumeric
                           ? `${formattedCurrent}${unitSuffix} de ${formattedTarget}${unitSuffix}`
                           : `${completedSteps} de ${steps.length} ${
-                              steps.length === 1 ? 'etapa concluída' : 'etapas concluídas'
+                              steps.length === 1 ? 'etapa' : 'etapas'
                             }`}
                       </span>
                       <span>{progress}%</span>
                     </div>
-
-                    {isNumeric && (
-                      <form
-                        onSubmit={(e) => {
-                          e.preventDefault();
-                          const raw = numericDrafts[goal.id];
-                          if (raw === undefined || raw.trim() === '') return;
-                          const val = Number(raw.replace(',', '.'));
-                          if (!Number.isFinite(val)) return;
-                          onUpdateGoalNumericProgress(goal.id, Math.max(0, val));
-                          setNumericDrafts((prev) => {
-                            const next = { ...prev };
-                            delete next[goal.id];
-                            return next;
-                          });
-                        }}
-                        className="flex flex-wrap items-center gap-2 pt-1"
-                      >
-                        <input
-                          type="number"
-                          step="any"
-                          min={0}
-                          value={numericDrafts[goal.id] ?? String(currentVal)}
-                          onChange={(e) =>
-                            setNumericDrafts((prev) => ({ ...prev, [goal.id]: e.target.value }))
-                          }
-                          aria-label={`Atualizar progresso numérico de ${goal.title}`}
-                          className="w-28 min-h-[36px] rounded-[10px] border border-[#E5D8D3] bg-[#FFFFFF] px-3 text-xs text-[#383331] tabular-nums"
-                        />
-                        <button
-                          type="submit"
-                          className="min-h-[36px] px-3 rounded-[10px] bg-[#F2E8E4] hover:bg-[#E8D5D0] text-[#383331] text-xs font-medium transition-colors cursor-pointer"
-                        >
-                          Atualizar
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const stepSize = targetVal >= 1000 ? 100 : targetVal >= 100 ? 10 : 1;
-                            onUpdateGoalNumericProgress(goal.id, currentVal + stepSize);
-                          }}
-                          className="min-h-[36px] px-2.5 rounded-[10px] border border-[#E5D8D3] bg-[#FFFFFF] hover:bg-[#FAF6F2] text-xs text-[#80636A] tabular-nums cursor-pointer"
-                        >
-                          +{targetVal >= 1000 ? 100 : targetVal >= 100 ? 10 : 1}
-                        </button>
-                      </form>
-                    )}
                   </div>
                 </div>
 
-                {/* Expanded Checklist */}
+                {/* Focused Checklist (Progressive Disclosure) */}
                 {isExpanded && (
-                  <div className="px-6 pb-6 pt-4 border-t border-[#ECE2DD] bg-[#FAF7F4]/60 space-y-4">
-                    <div className="space-y-1.5">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="text-[11px] font-semibold tracking-[0.12em] uppercase text-[#80636A]">
-                          Checklist de etapas · {completedSteps} de {steps.length}
-                        </p>
-                        <button
-                          type="button"
-                          onClick={() => handleLoadRoadmap(goal, steps)}
-                          className="inline-flex items-center gap-1.5 min-h-[34px] px-3 rounded-[10px] border border-[#E5D8D3] bg-[#FFFFFF] hover:bg-[#F2E8E4] text-[#383331] text-xs font-medium transition-colors whitespace-nowrap cursor-pointer"
-                        >
-                          <ListChecks className="w-3.5 h-3.5 text-[#B98283]" aria-hidden="true" />
-                          <span>Carregar roteiro sugerido</span>
-                        </button>
-                      </div>
-                      {roadmapFeedbackByGoal[goal.id] && (
-                        <p className="text-xs text-[#965F61] animate-mova-in">
-                          {roadmapFeedbackByGoal[goal.id]}
-                        </p>
-                      )}
-                    </div>
-
-                    {steps.length > 0 && (
-                      <ul className="space-y-2">
-                        {steps.map((step, stepIndex) => {
-                          const isEditingThisStep = editingStepId === step.id;
-                          const itemCalendarPayload = buildGoalCalendarPayload(
-                            goal,
-                            db.board_items,
-                            'next_step',
-                            { stepTitle: step.title },
-                          );
-                          const itemGcalUrl = buildGoogleCalendarUrl(itemCalendarPayload);
-
-                          return (
-                            <li
-                              key={step.id}
-                              className="rounded-[12px] bg-[#FFFFFF] border border-[#ECE2DD] px-3 py-2"
+                  <div className="px-5 sm:px-6 pb-5 pt-3.5 border-t border-[#ECE2DD] bg-[#FAF7F4]/55 rounded-b-[16px] space-y-3">
+                    {steps.length > 0 ? (
+                      <ul className="space-y-1.5">
+                        {steps.map((step) => (
+                          <li key={step.id}>
+                            <button
+                              type="button"
+                              onClick={() => onToggleStep(step.id)}
+                              className="w-full flex items-center gap-3 text-left min-h-[34px] px-2.5 py-1.5 rounded-[10px] hover:bg-[#FFFFFF]/80 transition-colors cursor-pointer"
                             >
-                              {isEditingThisStep ? (
-                                <form
-                                  onSubmit={(e) => {
-                                    e.preventDefault();
-                                    handleSaveEditStep(step.id);
-                                  }}
-                                  className="flex flex-wrap items-center gap-2"
-                                >
-                                  <input
-                                    type="text"
-                                    autoFocus
-                                    value={editingStepTitle}
-                                    onChange={(e) => setEditingStepTitle(e.target.value)}
-                                    onKeyDown={(e) => {
-                                      if (e.key === 'Escape') {
-                                        handleCancelEditStep();
-                                      }
-                                    }}
-                                    aria-label="Editar texto da etapa"
-                                    className="flex-1 min-w-[160px] min-h-[36px] rounded-[9px] border border-[#B98283]/60 bg-[#FAF7F4] px-3 text-sm text-[#383331]"
-                                  />
-                                  <button
-                                    type="submit"
-                                    aria-label="Salvar alteração da etapa"
-                                    className="inline-flex items-center justify-center gap-1 min-h-[36px] px-3 rounded-[9px] bg-[#B98283] hover:bg-[#A56E6F] text-[#FFFFFF] text-xs font-medium cursor-pointer"
-                                  >
-                                    <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                                    <span>Salvar</span>
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={handleCancelEditStep}
-                                    aria-label="Cancelar edição da etapa"
-                                    className="min-w-[36px] min-h-[36px] rounded-full flex items-center justify-center text-[#80636A] hover:bg-[#F5EFE9] cursor-pointer"
-                                  >
-                                    <X className="w-4 h-4" aria-hidden="true" />
-                                  </button>
-                                </form>
-                              ) : (
-                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                                  <button
-                                    type="button"
-                                    onClick={() => onToggleStep(step.id)}
-                                    className="flex items-center gap-3 text-left flex-1 min-w-0 min-h-[34px] cursor-pointer"
-                                  >
-                                    <span
-                                      className={`w-5 h-5 rounded-[6px] border flex items-center justify-center shrink-0 transition-colors ${
-                                        step.is_completed
-                                          ? 'bg-[#B98283] border-[#B98283] text-[#FFFFFF]'
-                                          : 'border-[#B98283]/50 bg-[#FFFFFF]'
-                                      }`}
-                                    >
-                                      {step.is_completed && (
-                                        <Check
-                                          className="w-3 h-3"
-                                          strokeWidth={2.5}
-                                          aria-hidden="true"
-                                        />
-                                      )}
-                                    </span>
-                                    <span
-                                      className={`text-sm leading-snug break-words ${
-                                        step.is_completed
-                                          ? 'line-through text-[#80636A]'
-                                          : 'text-[#383331]'
-                                      }`}
-                                    >
-                                      {step.title}
-                                    </span>
-                                  </button>
-
-                                  <div className="flex items-center justify-end gap-0.5 pl-8 sm:pl-0 shrink-0">
-                                    <button
-                                      type="button"
-                                      disabled={stepIndex === 0}
-                                      onClick={() => onReorderStep(goal.id, step.id, 'up')}
-                                      aria-label={`Mover etapa "${step.title}" para cima`}
-                                      title="Mover para cima"
-                                      className="min-w-[32px] min-h-[32px] rounded-full flex items-center justify-center text-[#80636A] hover:text-[#383331] hover:bg-[#F5EFE9] disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer"
-                                    >
-                                      <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
-                                    </button>
-                                    <button
-                                      type="button"
-                                      disabled={stepIndex === steps.length - 1}
-                                      onClick={() => onReorderStep(goal.id, step.id, 'down')}
-                                      aria-label={`Mover etapa "${step.title}" para baixo`}
-                                      title="Mover para baixo"
-                                      className="min-w-[32px] min-h-[32px] rounded-full flex items-center justify-center text-[#80636A] hover:text-[#383331] hover:bg-[#F5EFE9] disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer"
-                                    >
-                                      <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => handleStartEditStep(step.id, step.title)}
-                                      aria-label={`Editar etapa ${step.title}`}
-                                      title="Editar etapa"
-                                      className="min-w-[32px] min-h-[32px] rounded-full flex items-center justify-center text-[#80636A] hover:text-[#383331] hover:bg-[#F5EFE9] transition-colors cursor-pointer"
-                                    >
-                                      <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
-                                    </button>
-                                    <a
-                                      href={itemGcalUrl}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      aria-label={
-                                        goalPrivate
-                                          ? 'Agendar bloco pessoal desta etapa no Google Agenda'
-                                          : `Agendar etapa "${step.title}" no Google Agenda`
-                                      }
-                                      title={
-                                        goalPrivate
-                                          ? 'Agendar como Bloco pessoal · MOVA'
-                                          : 'Agendar etapa no Google Agenda'
-                                      }
-                                      className="min-w-[32px] min-h-[32px] rounded-full flex items-center justify-center text-[#965F61] hover:text-[#383331] hover:bg-[#F2E8E4] transition-colors"
-                                    >
-                                      <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
-                                    </a>
-                                    <button
-                                      type="button"
-                                      onClick={() => downloadIcsFile(itemCalendarPayload)}
-                                      aria-label={
-                                        goalPrivate
-                                          ? 'Baixar arquivo .ics privado desta etapa'
-                                          : `Baixar arquivo .ics da etapa ${step.title}`
-                                      }
-                                      title="Baixar .ics desta etapa"
-                                      className="min-w-[32px] min-h-[32px] rounded-full flex items-center justify-center text-[#80636A] hover:text-[#383331] hover:bg-[#F5EFE9] transition-colors cursor-pointer"
-                                    >
-                                      <Download className="w-3.5 h-3.5" aria-hidden="true" />
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => onDeleteStep(step.id)}
-                                      aria-label={`Excluir etapa ${step.title}`}
-                                      title="Excluir etapa"
-                                      className="min-w-[32px] min-h-[32px] rounded-full flex items-center justify-center text-[#80636A] hover:text-[#965F61] hover:bg-[#F2E8E4] transition-colors cursor-pointer"
-                                    >
-                                      <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                                    </button>
-                                  </div>
-                                </div>
-                              )}
-                            </li>
-                          );
-                        })}
+                              <span
+                                className={`w-4.5 h-4.5 rounded-[5px] border flex items-center justify-center shrink-0 transition-colors ${
+                                  step.is_completed
+                                    ? 'bg-[#B98283] border-[#B98283] text-[#FFFFFF]'
+                                    : 'border-[#B98283]/50 bg-[#FFFFFF]'
+                                }`}
+                              >
+                                {step.is_completed && (
+                                  <Check className="w-3 h-3" strokeWidth={2.5} aria-hidden="true" />
+                                )}
+                              </span>
+                              <span
+                                className={`text-sm leading-snug break-words ${
+                                  step.is_completed
+                                    ? 'line-through text-[#80636A]'
+                                    : 'text-[#383331]'
+                                }`}
+                              >
+                                {step.title}
+                              </span>
+                            </button>
+                          </li>
+                        ))}
                       </ul>
+                    ) : (
+                      <p className="text-xs text-[#80636A]">
+                        Nenhuma etapa adicionada ainda.
+                      </p>
                     )}
 
-                    <form
-                      onSubmit={(e) => handleAddStepSubmit(e, goal.id)}
-                      className="flex flex-col sm:flex-row gap-2"
-                    >
-                      <input
-                        type="text"
-                        value={stepDrafts[goal.id] ?? ''}
-                        onChange={(e) =>
-                          setStepDrafts((prev) => ({ ...prev, [goal.id]: e.target.value }))
-                        }
-                        placeholder="Adicionar etapa ao checklist..."
-                        aria-label="Nova etapa para esta meta"
-                        className="flex-1 min-h-[42px] rounded-[10px] border border-[#E5D8D3] bg-[#FFFFFF] px-3.5 text-sm text-[#383331] placeholder:text-[#80636A]/60"
-                      />
+                    <div className="flex items-center justify-between gap-2 pt-1">
                       <button
-                        type="submit"
-                        className="min-h-[42px] px-4 rounded-[10px] bg-[#E8D5D0] hover:bg-[#DFC5C1] text-[#383331] text-sm font-medium transition-colors whitespace-nowrap cursor-pointer"
+                        type="button"
+                        onClick={() => setDetailsGoalId(goal.id)}
+                        className="inline-flex items-center gap-1.5 text-xs font-medium text-[#965F61] hover:text-[#383331] underline underline-offset-4 cursor-pointer"
                       >
-                        Adicionar etapa
+                        <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Gerenciar etapas e detalhes</span>
                       </button>
-                    </form>
-
-                    {goal.target_date && !isDone && (
-                      <div className="p-3 rounded-[12px] bg-[#FFFFFF] border border-[#ECE2DD] flex flex-wrap items-center justify-between gap-2 text-xs">
-                        <span className="text-[#80636A]">
-                          Lembretes de prazo ({(goal.reminder_offsets ?? [7, 1, 0])
-                            .map((d) => (d === 0 ? 'no dia' : `${d}d antes`))
-                            .join(', ')})
-                        </span>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <a
-                            href={deadlineGcalUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-[#965F61] hover:text-[#383331] underline underline-offset-4 whitespace-nowrap"
-                          >
-                            <Calendar className="w-3 h-3" aria-hidden="true" />
-                            <span>Prazo no Google Agenda</span>
-                          </a>
-                          <button
-                            type="button"
-                            onClick={() => downloadIcsFile(deadlineCalendarPayload)}
-                            className="inline-flex items-center gap-1 text-[#80636A] hover:text-[#383331] underline underline-offset-4 cursor-pointer whitespace-nowrap"
-                          >
-                            <Download className="w-3 h-3" aria-hidden="true" />
-                            <span>Prazo .ics</span>
-                          </button>
-                        </div>
-                      </div>
-                    )}
-
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#ECE2DD]">
-                      <div className="flex items-center gap-3 text-xs">
-                        <button
-                          type="button"
-                          onClick={() => openEditModal(goal)}
-                          className="text-[#80636A] hover:text-[#383331] underline underline-offset-4 cursor-pointer"
-                        >
-                          {goal.board_item_id ? 'Editar meta' : 'Editar ou vincular ao Vision Board'}
-                        </button>
-                        {!isDone && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              onSetGoalStatus(goal.id, isPaused ? 'in_progress' : 'paused')
-                            }
-                            className="inline-flex items-center gap-1 text-[#80636A] hover:text-[#383331] underline underline-offset-4 cursor-pointer"
-                          >
-                            {isPaused ? (
-                              <>
-                                <Play className="w-3 h-3" aria-hidden="true" />
-                                <span>Retomar meta</span>
-                              </>
-                            ) : (
-                              <>
-                                <Pause className="w-3 h-3" aria-hidden="true" />
-                                <span>Pausar meta</span>
-                              </>
-                            )}
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onSetGoalStatus(goal.id, isDone ? 'in_progress' : 'completed')
-                          }
-                          className="text-[#965F61] hover:text-[#383331] underline underline-offset-4 cursor-pointer"
-                        >
-                          {isDone ? 'Reabrir meta' : 'Marcar como concluída'}
-                        </button>
-                      </div>
-
-                      {confirmDeleteId === goal.id ? (
-                        <div className="flex items-center gap-2 text-xs">
-                          <span className="text-[#80636A]">Excluir?</span>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              onDeleteGoal(goal.id);
-                              setConfirmDeleteId(null);
-                            }}
-                            className="font-medium text-[#965F61] underline underline-offset-2 cursor-pointer"
-                          >
-                            Sim
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDeleteId(null)}
-                            className="text-[#80636A] cursor-pointer"
-                          >
-                            Não
-                          </button>
-                        </div>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => setConfirmDeleteId(goal.id)}
-                          className="text-xs text-[#80636A] hover:text-[#965F61] underline underline-offset-4 cursor-pointer"
-                        >
-                          Excluir meta
-                        </button>
-                      )}
                     </div>
                   </div>
                 )}
@@ -1234,11 +984,7 @@ export function GoalsPage({
           </div>
 
           {showSuggestions && (
-            <div
-              role="group"
-              aria-label="Áreas com sugestões de metas"
-              className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1"
-            >
+            <FilterChipsRail ariaLabel="Áreas com sugestões de metas" fadeColor="#FFFFFF">
               {SUGGESTION_TABS.map((tab) => {
                 const active = suggestionTab === tab.key;
                 return (
@@ -1259,7 +1005,7 @@ export function GoalsPage({
                   </button>
                 );
               })}
-            </div>
+            </FilterChipsRail>
           )}
         </div>
 
@@ -1686,6 +1432,490 @@ export function GoalsPage({
           </div>
         </div>
       )}
+
+      {/* Goal Details & Full Management Modal */}
+      {(() => {
+        const goal = detailsGoalId ? db.goals.find((g) => g.id === detailsGoalId) : null;
+        if (!goal) return null;
+
+        const steps = getStepsForGoal(db, goal.id);
+        const completedSteps = steps.filter((s) => s.is_completed).length;
+        const isNumeric = goal.progress_mode === 'numeric' && (goal.target_value ?? 0) > 0;
+        const currentVal = goal.current_value ?? 0;
+        const targetVal = goal.target_value ?? 1;
+        const isDone = goal.status === 'completed';
+        const isPaused = goal.status === 'paused';
+        const goalPrivate = isGoalPrivate(goal, db.board_items);
+        const unitSuffix = goal.value_unit ? ` ${goal.value_unit}` : '';
+        const formattedCurrent = new Intl.NumberFormat('pt-BR').format(currentVal);
+        const formattedTarget = new Intl.NumberFormat('pt-BR').format(targetVal);
+        const stepCalendarPayload = buildGoalCalendarPayload(goal, db.board_items, 'next_step');
+        const deadlineCalendarPayload = buildGoalCalendarPayload(goal, db.board_items, 'deadline');
+        const stepGcalUrl = buildGoogleCalendarUrl(stepCalendarPayload);
+        const deadlineGcalUrl = buildGoogleCalendarUrl(deadlineCalendarPayload);
+        const linkedItem = goal.board_item_id
+          ? db.board_items.find((i) => i.id === goal.board_item_id)
+          : null;
+
+        return (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="goal-details-title"
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#383331]/40 backdrop-blur-[2px]"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) {
+                setDetailsGoalId(null);
+                setConfirmDeleteId(null);
+              }
+            }}
+          >
+            <div className="mova-card w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6 sm:p-7 space-y-5 animate-mova-in">
+              <div className="flex items-start justify-between gap-3">
+                <div className="space-y-1 min-w-0">
+                  <p className="text-[11px] font-semibold tracking-[0.14em] uppercase text-[#B98283]">
+                    {goal.category} · {STATUS_LABELS[goal.status]} · Prioridade{' '}
+                    {PRIORITY_LABELS[goal.priority].toLowerCase()}
+                  </p>
+                  <h2
+                    id="goal-details-title"
+                    className="font-serif text-[26px] sm:text-[28px] font-medium text-[#383331] leading-tight"
+                  >
+                    {goal.title}
+                  </h2>
+                  <p className="text-xs text-[#80636A] tabular-nums">
+                    Prazo: {formatDatePtBr(goal.target_date)}
+                    {goal.completed_at ? ` · Conquistado em ${formatDatePtBr(goal.completed_at)}` : ''}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDetailsGoalId(null);
+                    setConfirmDeleteId(null);
+                  }}
+                  aria-label="Fechar detalhes da meta"
+                  className="min-w-[38px] min-h-[38px] rounded-full flex items-center justify-center text-[#80636A] hover:bg-[#F5EFE9] shrink-0 cursor-pointer"
+                >
+                  <X className="w-5 h-5" aria-hidden="true" />
+                </button>
+              </div>
+
+              {goal.description && (
+                <p className="text-sm text-[#80636A] leading-relaxed">{goal.description}</p>
+              )}
+
+              {goalPrivate && (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] bg-[#FAF6F2] border border-[#E5D8D3] text-[11px] font-medium text-[#80636A]">
+                  <Lock className="w-3.5 h-3.5 text-[#B98283]" aria-hidden="true" />
+                  Privado · agenda e alertas usam rótulo genérico
+                </span>
+              )}
+
+              {(goal.completion_criteria || goal.next_15min_step) && (
+                <div className="p-3.5 rounded-[12px] bg-[#FAF7F4] border border-[#ECE2DD] space-y-1.5 text-xs">
+                  {goal.completion_criteria && (
+                    <p className="text-[#383331] leading-snug">
+                      <span className="font-semibold text-[#80636A]">Critério de conclusão:</span>{' '}
+                      {goal.completion_criteria}
+                    </p>
+                  )}
+                  {goal.next_15min_step && (
+                    <p className="text-[#383331] leading-snug">
+                      <span className="font-semibold text-[#965F61]">Próximo passo (15 min):</span>{' '}
+                      {goal.next_15min_step}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {isNumeric && (
+                <div className="p-3.5 rounded-[12px] bg-[#FAF7F4] border border-[#ECE2DD] space-y-2">
+                  <p className="text-xs font-medium text-[#80636A] tabular-nums">
+                    Progresso numérico: {formattedCurrent}
+                    {unitSuffix} de {formattedTarget}
+                    {unitSuffix}
+                  </p>
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const raw = numericDrafts[goal.id];
+                      if (raw === undefined || raw.trim() === '') return;
+                      const val = Number(raw.replace(',', '.'));
+                      if (!Number.isFinite(val)) return;
+                      onUpdateGoalNumericProgress(goal.id, Math.max(0, val));
+                      setNumericDrafts((prev) => {
+                        const next = { ...prev };
+                        delete next[goal.id];
+                        return next;
+                      });
+                    }}
+                    className="flex flex-wrap items-center gap-2"
+                  >
+                    <input
+                      type="number"
+                      step="any"
+                      min={0}
+                      value={numericDrafts[goal.id] ?? String(currentVal)}
+                      onChange={(e) =>
+                        setNumericDrafts((prev) => ({ ...prev, [goal.id]: e.target.value }))
+                      }
+                      aria-label={`Atualizar progresso numérico de ${goal.title}`}
+                      className="w-28 min-h-[38px] rounded-[10px] border border-[#E5D8D3] bg-[#FFFFFF] px-3 text-xs text-[#383331] tabular-nums"
+                    />
+                    <button
+                      type="submit"
+                      className="min-h-[38px] px-3.5 rounded-[10px] bg-[#F2E8E4] hover:bg-[#E8D5D0] text-[#383331] text-xs font-medium cursor-pointer"
+                    >
+                      Atualizar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const stepSize = targetVal >= 1000 ? 100 : targetVal >= 100 ? 10 : 1;
+                        onUpdateGoalNumericProgress(goal.id, currentVal + stepSize);
+                      }}
+                      className="min-h-[38px] px-3 rounded-[10px] border border-[#E5D8D3] bg-[#FFFFFF] hover:bg-[#FAF6F2] text-xs text-[#80636A] tabular-nums cursor-pointer"
+                    >
+                      +{targetVal >= 1000 ? 100 : targetVal >= 100 ? 10 : 1}
+                    </button>
+                  </form>
+                </div>
+              )}
+
+              {linkedItem && (
+                <div className="flex items-center gap-3 p-3 rounded-[12px] bg-[#FAF7F4] border border-[#ECE2DD]">
+                  {linkedItem.image_url ? (
+                    <img
+                      src={linkedItem.image_url}
+                      alt={linkedItem.title}
+                      className="w-10 h-10 rounded-[8px] object-cover border border-[#E5D8D3] shrink-0"
+                    />
+                  ) : (
+                    <span className="w-10 h-10 rounded-[8px] bg-[#F2E8E4] border border-[#E5D8D3] flex items-center justify-center shrink-0">
+                      <ImageIcon className="w-4 h-4 text-[#B98283]" aria-hidden="true" />
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDetailsGoalId(null);
+                      onOpenBoard(linkedItem.id);
+                    }}
+                    className="inline-flex items-center gap-1.5 text-xs font-medium text-[#965F61] hover:text-[#383331] underline underline-offset-4 cursor-pointer min-w-0"
+                  >
+                    <Link2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span className="truncate">Vinculada ao Vision Board: {linkedItem.title}</span>
+                  </button>
+                </div>
+              )}
+
+              {/* Calendar & Reminders */}
+              {!isDone && (
+                <div className="p-3.5 rounded-[12px] bg-[#FAF7F4] border border-[#ECE2DD] space-y-2.5 text-xs">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <a
+                      href={stepGcalUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-[10px] bg-[#F2E8E4] hover:bg-[#E8D5D0] text-[#383331] font-medium whitespace-nowrap"
+                    >
+                      <Calendar className="w-3.5 h-3.5 text-[#B98283]" aria-hidden="true" />
+                      <span>Agendar no Google Agenda</span>
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => downloadIcsFile(stepCalendarPayload)}
+                      className="inline-flex items-center gap-1 min-h-[36px] px-3 rounded-[10px] border border-[#E5D8D3] bg-[#FFFFFF] hover:bg-[#FAF6F2] text-[#80636A] hover:text-[#383331] cursor-pointer whitespace-nowrap"
+                    >
+                      <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>.ics</span>
+                    </button>
+                  </div>
+
+                  {goal.target_date && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#ECE2DD]">
+                      <span className="text-[#80636A]">
+                        Lembretes de prazo ({(goal.reminder_offsets ?? [7, 1, 0])
+                          .map((d) => (d === 0 ? 'no dia' : `${d}d antes`))
+                          .join(', ')})
+                      </span>
+                      <div className="flex flex-wrap items-center gap-3">
+                        <a
+                          href={deadlineGcalUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-[#965F61] hover:text-[#383331] underline underline-offset-4 whitespace-nowrap"
+                        >
+                          Prazo no Agenda
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => downloadIcsFile(deadlineCalendarPayload)}
+                          className="text-[#80636A] hover:text-[#383331] underline underline-offset-4 cursor-pointer whitespace-nowrap"
+                        >
+                          Prazo .ics
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Checklist Full Management */}
+              <div className="space-y-3 pt-2 border-t border-[#ECE2DD]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-[11px] font-semibold tracking-[0.12em] uppercase text-[#80636A]">
+                    Etapas · {completedSteps} de {steps.length}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => handleLoadRoadmap(goal, steps)}
+                    className="inline-flex items-center gap-1.5 min-h-[34px] px-3 rounded-[10px] border border-[#E5D8D3] bg-[#FFFFFF] hover:bg-[#F2E8E4] text-[#383331] text-xs font-medium whitespace-nowrap cursor-pointer"
+                  >
+                    <ListChecks className="w-3.5 h-3.5 text-[#B98283]" aria-hidden="true" />
+                    <span>Carregar roteiro sugerido</span>
+                  </button>
+                </div>
+
+                {roadmapFeedbackByGoal[goal.id] && (
+                  <p className="text-xs text-[#965F61] animate-mova-in">
+                    {roadmapFeedbackByGoal[goal.id]}
+                  </p>
+                )}
+
+                {steps.length > 0 && (
+                  <ul className="space-y-2">
+                    {steps.map((step, stepIndex) => {
+                      const isEditingThisStep = editingStepId === step.id;
+                      const itemCalendarPayload = buildGoalCalendarPayload(
+                        goal,
+                        db.board_items,
+                        'next_step',
+                        { stepTitle: step.title },
+                      );
+                      const itemGcalUrl = buildGoogleCalendarUrl(itemCalendarPayload);
+
+                      return (
+                        <li
+                          key={step.id}
+                          className="rounded-[12px] bg-[#FAF7F4] border border-[#ECE2DD] px-3 py-2"
+                        >
+                          {isEditingThisStep ? (
+                            <form
+                              onSubmit={(e) => {
+                                e.preventDefault();
+                                handleSaveEditStep(step.id);
+                              }}
+                              className="flex flex-wrap items-center gap-2"
+                            >
+                              <input
+                                type="text"
+                                autoFocus
+                                value={editingStepTitle}
+                                onChange={(e) => setEditingStepTitle(e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Escape') handleCancelEditStep();
+                                }}
+                                aria-label="Editar texto da etapa"
+                                className="flex-1 min-w-[160px] min-h-[36px] rounded-[9px] border border-[#B98283]/60 bg-[#FFFFFF] px-3 text-sm text-[#383331]"
+                              />
+                              <button
+                                type="submit"
+                                className="min-h-[36px] px-3 rounded-[9px] bg-[#B98283] text-[#FFFFFF] text-xs font-medium cursor-pointer"
+                              >
+                                Salvar
+                              </button>
+                              <button
+                                type="button"
+                                onClick={handleCancelEditStep}
+                                className="min-w-[36px] min-h-[36px] rounded-full flex items-center justify-center text-[#80636A] hover:bg-[#F5EFE9] cursor-pointer"
+                                aria-label="Cancelar edição"
+                              >
+                                <X className="w-4 h-4" aria-hidden="true" />
+                              </button>
+                            </form>
+                          ) : (
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                              <button
+                                type="button"
+                                onClick={() => onToggleStep(step.id)}
+                                className="flex items-center gap-2.5 text-left flex-1 min-w-0 min-h-[32px] cursor-pointer"
+                              >
+                                <span
+                                  className={`w-4.5 h-4.5 rounded-[5px] border flex items-center justify-center shrink-0 ${
+                                    step.is_completed
+                                      ? 'bg-[#B98283] border-[#B98283] text-[#FFFFFF]'
+                                      : 'border-[#B98283]/50 bg-[#FFFFFF]'
+                                  }`}
+                                >
+                                  {step.is_completed && (
+                                    <Check className="w-3 h-3" strokeWidth={2.5} aria-hidden="true" />
+                                  )}
+                                </span>
+                                <span
+                                  className={`text-sm leading-snug break-words ${
+                                    step.is_completed
+                                      ? 'line-through text-[#80636A]'
+                                      : 'text-[#383331]'
+                                  }`}
+                                >
+                                  {step.title}
+                                </span>
+                              </button>
+
+                              <div className="flex items-center justify-end gap-0.5 pl-7 sm:pl-0 shrink-0">
+                                <button
+                                  type="button"
+                                  disabled={stepIndex === 0}
+                                  onClick={() => onReorderStep(goal.id, step.id, 'up')}
+                                  aria-label={`Mover etapa "${step.title}" para cima`}
+                                  className="min-w-[30px] min-h-[30px] rounded-full flex items-center justify-center text-[#80636A] hover:bg-[#FFFFFF] disabled:opacity-30 cursor-pointer"
+                                >
+                                  <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={stepIndex === steps.length - 1}
+                                  onClick={() => onReorderStep(goal.id, step.id, 'down')}
+                                  aria-label={`Mover etapa "${step.title}" para baixo`}
+                                  className="min-w-[30px] min-h-[30px] rounded-full flex items-center justify-center text-[#80636A] hover:bg-[#FFFFFF] disabled:opacity-30 cursor-pointer"
+                                >
+                                  <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleStartEditStep(step.id, step.title)}
+                                  aria-label={`Editar etapa ${step.title}`}
+                                  className="min-w-[30px] min-h-[30px] rounded-full flex items-center justify-center text-[#80636A] hover:bg-[#FFFFFF] cursor-pointer"
+                                >
+                                  <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                                </button>
+                                <a
+                                  href={itemGcalUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  aria-label={`Agendar etapa "${step.title}"`}
+                                  className="min-w-[30px] min-h-[30px] rounded-full flex items-center justify-center text-[#965F61] hover:bg-[#F2E8E4]"
+                                >
+                                  <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
+                                </a>
+                                <button
+                                  type="button"
+                                  onClick={() => downloadIcsFile(itemCalendarPayload)}
+                                  aria-label={`Baixar .ics da etapa ${step.title}`}
+                                  className="min-w-[30px] min-h-[30px] rounded-full flex items-center justify-center text-[#80636A] hover:bg-[#FFFFFF] cursor-pointer"
+                                >
+                                  <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => onDeleteStep(step.id)}
+                                  aria-label={`Excluir etapa ${step.title}`}
+                                  className="min-w-[30px] min-h-[30px] rounded-full flex items-center justify-center text-[#80636A] hover:text-[#965F61] hover:bg-[#F2E8E4] cursor-pointer"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                                </button>
+                              </div>
+                            </div>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+
+                <form
+                  onSubmit={(e) => handleAddStepSubmit(e, goal.id)}
+                  className="flex flex-col sm:flex-row gap-2"
+                >
+                  <input
+                    type="text"
+                    value={stepDrafts[goal.id] ?? ''}
+                    onChange={(e) =>
+                      setStepDrafts((prev) => ({ ...prev, [goal.id]: e.target.value }))
+                    }
+                    placeholder="Adicionar nova etapa ao checklist..."
+                    aria-label="Nova etapa para esta meta"
+                    className="flex-1 min-h-[42px] rounded-[10px] border border-[#E5D8D3] bg-[#FFFFFF] px-3.5 text-sm text-[#383331] placeholder:text-[#80636A]/60"
+                  />
+                  <button
+                    type="submit"
+                    className="min-h-[42px] px-4 rounded-[10px] bg-[#E8D5D0] hover:bg-[#DFC5C1] text-[#383331] text-sm font-medium whitespace-nowrap cursor-pointer"
+                  >
+                    Adicionar etapa
+                  </button>
+                </form>
+              </div>
+
+              {/* Footer Actions */}
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#ECE2DD] text-xs">
+                <div className="flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDetailsGoalId(null);
+                      openEditModal(goal);
+                    }}
+                    className="text-[#80636A] hover:text-[#383331] underline underline-offset-4 cursor-pointer"
+                  >
+                    Editar meta
+                  </button>
+                  {!isDone && (
+                    <button
+                      type="button"
+                      onClick={() => onSetGoalStatus(goal.id, isPaused ? 'in_progress' : 'paused')}
+                      className="text-[#80636A] hover:text-[#383331] underline underline-offset-4 cursor-pointer"
+                    >
+                      {isPaused ? 'Retomar meta' : 'Pausar meta'}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => onSetGoalStatus(goal.id, isDone ? 'in_progress' : 'completed')}
+                    className="font-medium text-[#965F61] hover:text-[#383331] underline underline-offset-4 cursor-pointer"
+                  >
+                    {isDone ? 'Reabrir meta' : 'Marcar como concluída'}
+                  </button>
+                </div>
+
+                {confirmDeleteId === goal.id ? (
+                  <div className="flex items-center gap-2">
+                    <span className="text-[#80636A]">Excluir esta meta?</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onDeleteGoal(goal.id);
+                        setConfirmDeleteId(null);
+                        setDetailsGoalId(null);
+                      }}
+                      className="font-semibold text-[#965F61] underline underline-offset-2 cursor-pointer"
+                    >
+                      Sim, excluir
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteId(null)}
+                      className="text-[#80636A] cursor-pointer"
+                    >
+                      Cancelar
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDeleteId(goal.id)}
+                    className="text-[#80636A] hover:text-[#965F61] underline underline-offset-4 cursor-pointer"
+                  >
+                    Excluir meta
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }

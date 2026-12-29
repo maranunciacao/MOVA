@@ -134,72 +134,110 @@ export function ProgressPage({
     : null;
 
   const yearOptions = Array.from(new Set([currentYear, user.focus_year])).sort();
+  const isYearTransition = currentYear < user.focus_year;
+  const hasAnyActivity = completedGoals > 0 || completedSteps > 0 || journalEntries > 0;
+  const currentMonthLabel = MONTH_LABELS[currentMonth] ?? 'Dez';
 
   return (
-    <div className="p-6 lg:p-10 animate-mova-in space-y-8">
+    <div className="p-4 sm:p-6 lg:p-10 animate-mova-in space-y-6 sm:space-y-8">
       <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div className="space-y-2 max-w-2xl">
-          <p className="text-[11px] font-semibold tracking-[0.18em] text-[#80636A]">
-            EVOLUÇÃO E CLAREZA
-          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-[11px] font-semibold tracking-[0.18em] text-[#80636A]">
+              EVOLUÇÃO E CLAREZA
+            </p>
+            {isYearTransition && (
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-[8px] bg-[#F2E8E4] border border-[#E5D8D3] text-[10.5px] font-semibold text-[#965F61] whitespace-nowrap">
+                Preparação para {user.focus_year}
+              </span>
+            )}
+          </div>
           <h1 className="font-serif text-[34px] sm:text-[40px] font-medium leading-[1.1] text-[#383331]">
             Seu progresso
           </h1>
           <p className="text-[15px] text-[#80636A] leading-relaxed">
-            Contagem real das suas metas concluídas, movimento mês a mês e resumo do ano.
+            {isYearTransition
+              ? `Você está em ${currentMonthLabel.toLowerCase()}/${currentYear}, preparando o seu ciclo de ${user.focus_year}. Tudo o que você começar agora já conta como movimento real.`
+              : 'Contagem real das suas metas concluídas, movimento mês a mês e resumo do ano.'}
           </p>
         </div>
 
         <button
           type="button"
           onClick={() => onOpenShare('progress')}
-          className="inline-flex items-center justify-center gap-2 min-h-[46px] px-5 py-2.5 rounded-[12px] bg-[#B98283] hover:bg-[#A56E6F] text-[#FFFFFF] text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 rounded-[12px] bg-[#B98283] hover:bg-[#A56E6F] text-[#FFFFFF] text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
           <Share2 className="w-4 h-4" strokeWidth={1.8} aria-hidden="true" />
           <span>Compartilhar</span>
         </button>
       </header>
 
-      {/* Primary KPI Strip */}
-      <section aria-label="Resumo geral" className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="mova-card p-5 space-y-2">
-          <p className="text-xs text-[#80636A]">Metas concluídas</p>
-          <p className="mova-num text-[34px] font-medium leading-none text-[#383331]">
-            {completedGoals}
-            <span className="text-base font-normal text-[#80636A]">/{totalGoals}</span>
+      {/* Primary KPI Strip OR Gentle Empty State */}
+      {!hasAnyActivity ? (
+        <section
+          aria-label="Início da sua jornada"
+          className="mova-card p-7 sm:p-9 text-center space-y-4 bg-[#FFFFFF]"
+        >
+          <p className="text-[11px] font-semibold tracking-[0.18em] text-[#B98283]">
+            {isYearTransition ? `PREPARAÇÃO PARA ${user.focus_year}` : `CICLO ${user.focus_year}`}
           </p>
-        </div>
-
-        <div className="mova-card p-5 space-y-2">
-          <p className="text-xs text-[#80636A]">Passos realizados</p>
-          <p className="mova-num text-[34px] font-medium leading-none text-[#383331]">
-            {completedSteps}
-            {completedMicroActions === 0 && (
-              <span className="text-base font-normal text-[#80636A]">/{totalSteps}</span>
-            )}
+          <h2 className="font-serif text-[28px] sm:text-[34px] font-medium text-[#383331] leading-tight max-w-xl mx-auto">
+            Sua história de {user.focus_year} começa com o primeiro passo
+          </h2>
+          <p className="text-sm sm:text-[15px] text-[#80636A] leading-relaxed max-w-md mx-auto">
+            Quando você escrever sua primeira página no diário, concluir uma micro-ação ou marcar uma etapa, seus números ganharão vida aqui — sem pressa e sem cobrança.
           </p>
-          {completedMicroActions > 0 && (
-            <p className="text-[11px] text-[#80636A] mova-num">
-              {completedGoalSteps}/{totalSteps} de metas · {completedMicroActions}{' '}
-              {completedMicroActions === 1 ? 'micro-ação' : 'micro-ações'}
+          <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => onNavigate('diario')}
+              className="w-full sm:w-auto min-h-[46px] px-6 rounded-[12px] bg-[#B98283] hover:bg-[#A56E6F] text-[#FFFFFF] text-sm font-medium transition-colors cursor-pointer"
+            >
+              Escrever minha primeira página
+            </button>
+          </div>
+        </section>
+      ) : (
+        <section aria-label="Resumo geral" className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="mova-card p-5 space-y-2">
+            <p className="text-xs text-[#80636A]">Metas concluídas</p>
+            <p className="mova-num text-[34px] font-medium leading-none text-[#383331]">
+              {completedGoals}
+              <span className="text-base font-normal text-[#80636A]">/{totalGoals}</span>
             </p>
-          )}
-        </div>
+          </div>
 
-        <div className="mova-card p-5 space-y-2">
-          <p className="text-xs text-[#80636A]">Páginas no diário</p>
-          <p className="mova-num text-[34px] font-medium leading-none text-[#383331]">
-            {journalEntries}
-          </p>
-        </div>
+          <div className="mova-card p-5 space-y-2">
+            <p className="text-xs text-[#80636A]">Passos realizados</p>
+            <p className="mova-num text-[34px] font-medium leading-none text-[#383331]">
+              {completedSteps}
+              {completedMicroActions === 0 && (
+                <span className="text-base font-normal text-[#80636A]">/{totalSteps}</span>
+              )}
+            </p>
+            {completedMicroActions > 0 && (
+              <p className="text-[11px] text-[#80636A] mova-num">
+                {completedGoalSteps}/{totalSteps} de metas · {completedMicroActions}{' '}
+                {completedMicroActions === 1 ? 'micro-ação' : 'micro-ações'}
+              </p>
+            )}
+          </div>
 
-        <div className="mova-card p-5 space-y-2">
-          <p className="text-xs text-[#80636A]">Itens no Vision Board</p>
-          <p className="mova-num text-[34px] font-medium leading-none text-[#383331]">
-            {boardItems}
-          </p>
-        </div>
-      </section>
+          <div className="mova-card p-5 space-y-2">
+            <p className="text-xs text-[#80636A]">Páginas no diário</p>
+            <p className="mova-num text-[34px] font-medium leading-none text-[#383331]">
+              {journalEntries}
+            </p>
+          </div>
+
+          <div className="mova-card p-5 space-y-2">
+            <p className="text-xs text-[#80636A]">Itens no Vision Board</p>
+            <p className="mova-num text-[34px] font-medium leading-none text-[#383331]">
+              {boardItems}
+            </p>
+          </div>
+        </section>
+      )}
 
       {/* Sonhos com meta ativa vs. Apenas no Vision Board */}
       <DreamAlignmentCard db={db} onNavigate={onNavigate} />

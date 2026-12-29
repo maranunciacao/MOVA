@@ -748,6 +748,7 @@ export function updateUser(
       User,
       | 'name'
       | 'email'
+      | 'avatar_url'
       | 'intention_phrase'
       | 'focus_year'
       | 'plan'
@@ -841,6 +842,46 @@ export function loginDemoUser(db: MovaDatabase, email?: string): MovaDatabase {
     ...db,
     active_user_id: target.id,
     is_authenticated: true,
+  };
+  saveDatabase(nextDb);
+  return nextDb;
+}
+
+export function loginFirebaseUser(
+  db: MovaDatabase,
+  input: {
+    name?: string;
+    email?: string;
+    avatar_url?: string | null;
+    focus_year?: number;
+  },
+): MovaDatabase {
+  const timestamp = nowIso();
+  const current = getActiveUser(db);
+  const nextName = input.name?.trim() || current.name || 'Visitante';
+  const nextEmail = input.email?.trim().toLowerCase() ?? current.email;
+  const isLocalCustomAvatar = Boolean(current.avatar_url?.startsWith('data:'));
+  const nextAvatar = isLocalCustomAvatar
+    ? current.avatar_url
+    : (input.avatar_url ?? current.avatar_url);
+
+  const updated: User = {
+    ...current,
+    name: nextName,
+    email: nextEmail,
+    avatar_url: nextAvatar,
+    focus_year:
+      typeof input.focus_year === 'number' && Number.isFinite(input.focus_year)
+        ? input.focus_year
+        : current.focus_year,
+    updated_at: timestamp,
+  };
+
+  const nextDb: MovaDatabase = {
+    ...db,
+    active_user_id: updated.id,
+    is_authenticated: true,
+    users: db.users.map((u) => (u.id === updated.id ? updated : u)),
   };
   saveDatabase(nextDb);
   return nextDb;

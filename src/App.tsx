@@ -1,8 +1,19 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { onAuthStateChanged, type User as FirebaseUser } from 'firebase/auth';
 import { ENABLE_PREMIUM_PAYWALL } from './config/appConfig';
 import { AppShell } from './components/AppShell';
 import { PaywallModal } from './components/PaywallModal';
 import { ShareModal } from './components/ShareModal';
+import { useTheme } from './contexts/ThemeContext';
+import {
+  auth,
+  fetchUserProfile,
+  resolveProviderId,
+  signOutFirebase,
+  upsertUserProfile,
+  type AuthProviderId,
+  type ThemeMode,
+} from './lib/firebase';
 import { buildGoalStarterFromItem } from './data/curatedLibrary';
 import { AuthPage } from './pages/AuthPage';
 import { DiaryPage } from './pages/DiaryPage';
@@ -38,6 +49,7 @@ import {
   loadSuggestedStepsForGoal,
   logMicroAction,
   loginDemoUser,
+  loginFirebaseUser,
   logoutDemoUser,
   reorderGoalStep,
   resetDatabase,
@@ -86,7 +98,9 @@ function readLegalRouteFromHash(): LegalPageKind | null {
 }
 
 export default function App() {
+  const { theme, setTheme, registerThemeSync } = useTheme();
   const [db, setDb] = useState<MovaDatabase>(() => loadDatabase());
+  const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
   const [activeRoute, setActiveRoute] = useState<RouteKey>(() => readRouteFromHash());
   const [activeLegalPage, setActiveLegalPage] = useState<LegalPageKind | null>(() =>
     readLegalRouteFromHash(),
@@ -98,6 +112,78 @@ export default function App() {
     mode: ShareMode;
     goalId?: string | null;
   } | null>(null);
+  const themeRef = useRef<ThemeMode>(theme);
+  const hydratedUidRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    themeRef.current = theme;
+  }, [theme]);
+
+  const hydrateFromFirebaseUser = useCallback(
+    async (user: FirebaseUser, extra?: { name?: string }) => {
+      const remoteProfile = await fetchUserProfile(user.uid);
+      const displayName =
+        extra?.name?.trim() ||
+        remoteProfile?.displayName?.trim() ||
+        user.displayName?.trim() ||
+        user.email?.split('@')[0] ||
+        'Visitante';
+
+      setDb((prev) =>
+        loginFirebaseUser(prev, {
+          name: displayName,
+          email: user.email ?? '',
+          avatar_url: remoteProfile?.photoURL ?? user.photoURL ?? null,
+          focus_year: remoteProfile?.focusYear,
+        }),
+      );
+
+      if (remoteProfile?.theme) {
+        setTheme(remoteProfile.theme, { syncCloud: false });
+      } else {
+        await upsertUserProfile(user, {
+          displayName,
+          theme: themeRef.current,
+          focusYear: remoteProfile?.focusYear,
+        });
+      }
+    },
+    [setTheme],
+  );
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      setFirebaseUser(user);
+      if (!user) {
+        hydratedUidRef.current = null;
+        return;
+      }
+      if (hydratedUidRef.current === user.uid) return;
+      hydratedUidRef.current = user.uid;
+      void hydrateFromFirebaseUser(user);
+    });
+    return () => unsubscribe();
+  }, [hydrateFromFirebaseUser]);
+
+  useEffect(() => {
+    if (!firebaseUser) {
+      registerThemeSync(null);
+      return;
+    }
+    const syncHandler = (nextTheme: ThemeMode) => {
+      void upsertUserProfile(firebaseUser, {
+        displayName: db.users.find((u) => u.id === db.active_user_id)?.name,
+        theme: nextTheme,
+        focusYear: db.users.find((u) => u.id === db.active_user_id)?.focus_year,
+      });
+    };
+    registerThemeSync(syncHandler);
+    return () => registerThemeSync(null);
+  }, [firebaseUser, registerThemeSync, db.users, db.active_user_id]);
+
+  const connectedProvider: AuthProviderId | null = firebaseUser
+    ? resolveProviderId(firebaseUser)
+    : null;
 
   useEffect(() => {
     const onHashChange = () => {
@@ -231,12 +317,25 @@ export default function App() {
       <AuthPage
         defaultEmail={activeUser.email}
         onOpenLegal={handleOpenLegal}
-        onSignUp={(input) => {
-          setDb((prev) => signUpDemoUser(prev, input));
+        onFirebaseAuthSuccess={(user, extra) => {
+          hydratedUidRef.current = user.uid;
+          setFirebaseUser(user);
           setActiveRoute('inicio');
+          setDb((prev) =>
+            loginFirebaseUser(prev, {
+              name:
+                extra?.name?.trim() ||
+                user.displayName?.trim() ||
+                user.email?.split('@')[0] ||
+                'Visitante',
+              email: user.email ?? '',
+              avatar_url: user.photoURL ?? null,
+            }),
+          );
+          void hydrateFromFirebaseUser(user, extra);
         }}
-        onLogin={(email) => {
-          setDb((prev) => loginDemoUser(prev, email));
+        onContinueLocal={() => {
+          setDb((prev) => loginDemoUser(prev));
           setActiveRoute('inicio');
         }}
       />
@@ -372,9 +471,6 @@ export default function App() {
             db={db}
             onAddEntry={(input) => setDb((prev) => addJournalEntry(prev, input))}
             onDeleteEntry={(entryId) => setDb((prev) => deleteJournalEntry(prev, entryId))}
-            onLogMicroAction={(category, text) =>
-              setDb((prev) => logMicroAction(prev, { category, text }))
-            }
             onOpenWeeklyReview={() => handleNavigate('evolucao')}
           />
         )}
@@ -396,18 +492,35 @@ export default function App() {
         {activeRoute === 'perfil' && (
           <ProfilePage
             db={db}
-            onUpdateUser={(updates) => setDb((prev) => updateUser(prev, updates))}
+            connectedProvider={connectedProvider}
+            emailVerified={firebaseUser ? firebaseUser.emailVerified : true}
+            onUpdateUser={(updates) => {
+              setDb((prev) => updateUser(prev, updates));
+              if (firebaseUser && (updates.name !== undefined || updates.focus_year !== undefined)) {
+                void upsertUserProfile(firebaseUser, {
+                  displayName: updates.name ?? activeUser.name,
+                  theme: themeRef.current,
+                  focusYear: updates.focus_year ?? activeUser.focus_year,
+                });
+              }
+            }}
             onSetPlan={(plan) => setDb((prev) => setUserPlan(prev, plan))}
             onOpenPaywall={handleRequirePaywall}
             onImportDatabase={(nextDb) => setDb(nextDb)}
             onOpenLegal={handleOpenLegal}
             onLogout={() => {
+              void signOutFirebase();
+              setFirebaseUser(null);
+              hydratedUidRef.current = null;
               setDb((prev) => logoutDemoUser(prev));
               setActiveLegalPage(null);
               if (typeof window !== 'undefined') window.location.hash = '';
             }}
             onResetAll={() => setDb(resetDatabase())}
             onDeleteAccountAndData={() => {
+              void signOutFirebase();
+              setFirebaseUser(null);
+              hydratedUidRef.current = null;
               const cleanDb = deleteAllUserData();
               setDb(cleanDb);
               setActiveRoute('inicio');

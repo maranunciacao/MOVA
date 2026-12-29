@@ -20,6 +20,7 @@ import {
   LayoutGrid,
   Lock,
   Minus,
+  MoreVertical,
   MoveDiagonal2,
   Plus,
   Quote,
@@ -37,6 +38,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
+import { FilterChipsRail } from '../components/FilterChipsRail';
 import { SafeImage } from '../components/SafeImage';
 import {
   CURATED_FILTER_OPTIONS,
@@ -276,6 +278,36 @@ export function VisionBoardPage({
     boardId: string;
   } | null>(null);
   const [isLibraryInView, setIsLibraryInView] = useState(false);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isTouchPointer, setIsTouchPointer] = useState(false);
+  const mobileMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(pointer: coarse)');
+    const sync = () => setIsTouchPointer(mq.matches);
+    sync();
+    mq.addEventListener?.('change', sync);
+    return () => mq.removeEventListener?.('change', sync);
+  }, []);
+
+  useEffect(() => {
+    if (!isMobileMenuOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (mobileMenuRef.current && !mobileMenuRef.current.contains(e.target as Node)) {
+        setIsMobileMenuOpen(false);
+      }
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsMobileMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleEsc);
+    };
+  }, [isMobileMenuOpen]);
 
   // Close duplicate popover when filters or search change
   useEffect(() => {
@@ -657,6 +689,20 @@ export function VisionBoardPage({
     if (selectedId === target.id) setSelectedId(null);
     setDuplicatePopoverId(null);
     const msg = `"${libItem.title}" removido do Vision Board.`;
+    flashStatus(msg);
+    showToast(msg, { canUndo: true });
+  };
+
+  const handleQuickRemoveItem = (item: BoardItem) => {
+    if (item.locked) {
+      flashStatus('Este item está travado no Vision Board. Destrave para remover.');
+      return;
+    }
+    recordHistorySnapshot();
+    onDeleteItem(item.id);
+    if (selectedId === item.id) setSelectedId(null);
+    const label = item.title?.trim() || (item.type === 'image' ? 'Imagem' : 'Texto');
+    const msg = `"${label}" removido do Vision Board.`;
     flashStatus(msg);
     showToast(msg, { canUndo: true });
   };
@@ -1295,50 +1341,169 @@ export function VisionBoardPage({
         </div>
 
         {/* Save & Export Actions */}
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          <button
-            type="button"
-            onClick={handleExplicitSave}
-            className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-[12px] bg-[#FFFFFF] border border-[#E5D8D3] hover:bg-[#FAF6F2] text-[#383331] text-sm font-medium transition-colors whitespace-nowrap cursor-pointer"
-          >
-            <Save className="w-4 h-4 text-[#80636A]" strokeWidth={1.7} aria-hidden="true" />
-            <span>Salvar Vision Board</span>
-          </button>
-
-          {ENABLE_PREMIUM_PAYWALL && !isPremium && (
+        <div className="shrink-0">
+          {/* Mobile streamlined bar: primary actions + overflow ⋮ */}
+          <div className="flex sm:hidden items-center gap-2">
             <button
               type="button"
-              onClick={handleExportStandard}
-              disabled={exporting}
-              className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-[12px] bg-[#FFFFFF] border border-[#E5D8D3] hover:bg-[#FAF6F2] disabled:opacity-60 text-[#383331] text-sm font-medium transition-colors whitespace-nowrap cursor-pointer"
+              onClick={handleExplicitSave}
+              className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3 rounded-[12px] bg-[#FFFFFF] border border-[#E5D8D3] hover:bg-[#FAF6F2] text-[#383331] text-xs font-medium whitespace-nowrap cursor-pointer"
             >
-              <Download className="w-4 h-4 text-[#80636A]" strokeWidth={1.7} aria-hidden="true" />
-              <span>Exportar PNG</span>
+              <Save className="w-4 h-4 text-[#80636A]" strokeWidth={1.7} aria-hidden="true" />
+              <span>Salvar</span>
             </button>
-          )}
 
-          <button
-            type="button"
-            onClick={onOpenShare}
-            className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-[12px] bg-[#F2E8E4] hover:bg-[#E8D5D0] text-[#383331] text-sm font-medium transition-colors whitespace-nowrap cursor-pointer"
-          >
-            <Share2 className="w-4 h-4 text-[#B98283]" strokeWidth={1.8} aria-hidden="true" />
-            <span>Compartilhar</span>
-          </button>
+            <button
+              type="button"
+              onClick={onOpenShare}
+              className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3 rounded-[12px] bg-[#F2E8E4] hover:bg-[#E8D5D0] text-[#383331] text-xs font-medium whitespace-nowrap cursor-pointer"
+            >
+              <Share2 className="w-4 h-4 text-[#B98283]" strokeWidth={1.8} aria-hidden="true" />
+              <span>Compartilhar</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={handleExportHd}
-            disabled={exporting}
-            className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-[12px] bg-[#B98283] hover:bg-[#A56E6F] disabled:opacity-60 text-[#FFFFFF] text-sm font-medium transition-colors whitespace-nowrap cursor-pointer"
-          >
-            {ENABLE_PREMIUM_PAYWALL && !isPremium ? (
-              <Lock className="w-3.5 h-3.5" aria-hidden="true" />
-            ) : (
-              <Download className="w-4 h-4" strokeWidth={1.8} aria-hidden="true" />
+            <div className="relative" ref={mobileMenuRef}>
+              <button
+                type="button"
+                onClick={() => setIsMobileMenuOpen((prev) => !prev)}
+                aria-label="Mais ações do Vision Board"
+                aria-expanded={isMobileMenuOpen}
+                aria-haspopup="menu"
+                className="w-[42px] h-[42px] rounded-[12px] bg-[#FFFFFF] border border-[#E5D8D3] hover:bg-[#FAF6F2] flex items-center justify-center text-[#383331] cursor-pointer"
+              >
+                <MoreVertical className="w-4 h-4 text-[#80636A]" aria-hidden="true" />
+              </button>
+
+              {isMobileMenuOpen && (
+                <div
+                  role="menu"
+                  className="animate-mova-in absolute right-0 top-[calc(100%+8px)] z-40 w-56 rounded-[14px] bg-[#FFFFFF] border border-[#E5D8D3] shadow-[0_18px_40px_-14px_rgba(56,51,49,0.25)] p-1.5 space-y-0.5"
+                >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setIsMobileMenuOpen(false);
+                      handleExportHd();
+                    }}
+                    disabled={exporting}
+                    className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-[10px] text-left text-xs font-medium text-[#383331] hover:bg-[#FAF6F2] disabled:opacity-50 cursor-pointer"
+                  >
+                    {ENABLE_PREMIUM_PAYWALL && !isPremium ? (
+                      <Lock className="w-4 h-4 text-[#B98283]" aria-hidden="true" />
+                    ) : (
+                      <Download className="w-4 h-4 text-[#B98283]" aria-hidden="true" />
+                    )}
+                    <span>{exporting ? 'Exportando…' : 'Exportar em HD'}</span>
+                  </button>
+
+                  {ENABLE_PREMIUM_PAYWALL && !isPremium && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setIsMobileMenuOpen(false);
+                        handleExportStandard();
+                      }}
+                      disabled={exporting}
+                      className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-[10px] text-left text-xs font-medium text-[#383331] hover:bg-[#FAF6F2] disabled:opacity-50 cursor-pointer"
+                    >
+                      <Download className="w-4 h-4 text-[#80636A]" aria-hidden="true" />
+                      <span>Exportar PNG</span>
+                    </button>
+                  )}
+
+                  <div className="my-1 border-t border-[#ECE2DD]" />
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setIsMobileMenuOpen(false);
+                      handleSurpriseDraw(false);
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-[10px] text-left text-xs font-medium text-[#383331] hover:bg-[#FAF6F2] cursor-pointer"
+                  >
+                    <Shuffle className="w-4 h-4 text-[#B98283]" aria-hidden="true" />
+                    <span>Surpreender</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setIsMobileMenuOpen(false);
+                      openModal('affirmation');
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-[10px] text-left text-xs font-medium text-[#383331] hover:bg-[#FAF6F2] cursor-pointer"
+                  >
+                    <Quote className="w-4 h-4 text-[#B98283]" aria-hidden="true" />
+                    <span>Adicionar frase</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setIsMobileMenuOpen(false);
+                      setShowLibrary((prev) => !prev);
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-[10px] text-left text-xs font-medium text-[#383331] hover:bg-[#FAF6F2] cursor-pointer"
+                  >
+                    <LayoutGrid className="w-4 h-4 text-[#B98283]" aria-hidden="true" />
+                    <span>{showLibrary ? 'Ocultar galeria' : 'Mostrar galeria'}</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Desktop full actions bar */}
+          <div className="hidden sm:flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={handleExplicitSave}
+              className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-[12px] bg-[#FFFFFF] border border-[#E5D8D3] hover:bg-[#FAF6F2] text-[#383331] text-sm font-medium transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <Save className="w-4 h-4 text-[#80636A]" strokeWidth={1.7} aria-hidden="true" />
+              <span>Salvar Vision Board</span>
+            </button>
+
+            {ENABLE_PREMIUM_PAYWALL && !isPremium && (
+              <button
+                type="button"
+                onClick={handleExportStandard}
+                disabled={exporting}
+                className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-[12px] bg-[#FFFFFF] border border-[#E5D8D3] hover:bg-[#FAF6F2] disabled:opacity-60 text-[#383331] text-sm font-medium transition-colors whitespace-nowrap cursor-pointer"
+              >
+                <Download className="w-4 h-4 text-[#80636A]" strokeWidth={1.7} aria-hidden="true" />
+                <span>Exportar PNG</span>
+              </button>
             )}
-            <span>{exporting ? 'Exportando…' : 'Exportar em HD'}</span>
-          </button>
+
+            <button
+              type="button"
+              onClick={onOpenShare}
+              className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-[12px] bg-[#F2E8E4] hover:bg-[#E8D5D0] text-[#383331] text-sm font-medium transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <Share2 className="w-4 h-4 text-[#B98283]" strokeWidth={1.8} aria-hidden="true" />
+              <span>Compartilhar</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleExportHd}
+              disabled={exporting}
+              className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-[12px] bg-[#B98283] hover:bg-[#A56E6F] disabled:opacity-60 text-[#FFFFFF] text-sm font-medium transition-colors whitespace-nowrap cursor-pointer"
+            >
+              {ENABLE_PREMIUM_PAYWALL && !isPremium ? (
+                <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+              ) : (
+                <Download className="w-4 h-4" strokeWidth={1.8} aria-hidden="true" />
+              )}
+              <span>{exporting ? 'Exportando…' : 'Exportar em HD'}</span>
+            </button>
+          </div>
         </div>
       </header>
 
@@ -1348,24 +1513,24 @@ export function VisionBoardPage({
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
+              onClick={() => openModal('image')}
+              className="inline-flex items-center gap-2 min-h-[42px] px-4 rounded-[12px] bg-[#B98283] sm:bg-[#F2E8E4] hover:bg-[#A56E6F] sm:hover:bg-[#E8D5D0] text-[#FFFFFF] sm:text-[#383331] text-sm font-medium transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <ImagePlus className="w-4 h-4 sm:text-[#B98283]" strokeWidth={1.7} aria-hidden="true" />
+              <span>Enviar foto</span>
+            </button>
+            <button
+              type="button"
               onClick={() => handleSurpriseDraw(false)}
-              className="inline-flex items-center gap-2 min-h-[42px] px-4 rounded-[12px] bg-[#B98283] hover:bg-[#A56E6F] text-[#FFFFFF] text-sm font-medium transition-colors whitespace-nowrap cursor-pointer"
+              className="hidden sm:inline-flex items-center gap-2 min-h-[42px] px-4 rounded-[12px] bg-[#B98283] hover:bg-[#A56E6F] text-[#FFFFFF] text-sm font-medium transition-colors whitespace-nowrap cursor-pointer"
             >
               <Shuffle className="w-4 h-4" strokeWidth={1.8} aria-hidden="true" />
               <span>Surpreender</span>
             </button>
             <button
               type="button"
-              onClick={() => openModal('image')}
-              className="inline-flex items-center gap-2 min-h-[42px] px-4 rounded-[12px] bg-[#F2E8E4] hover:bg-[#E8D5D0] text-[#383331] text-sm font-medium transition-colors whitespace-nowrap cursor-pointer"
-            >
-              <ImagePlus className="w-4 h-4 text-[#B98283]" strokeWidth={1.7} aria-hidden="true" />
-              <span>Enviar foto</span>
-            </button>
-            <button
-              type="button"
               onClick={() => openModal('affirmation')}
-              className="inline-flex items-center gap-2 min-h-[42px] px-4 rounded-[12px] bg-[#FFFFFF] border border-[#E5D8D3] hover:bg-[#FAF6F2] text-[#383331] text-sm font-medium transition-colors whitespace-nowrap cursor-pointer"
+              className="hidden sm:inline-flex items-center gap-2 min-h-[42px] px-4 rounded-[12px] bg-[#FFFFFF] border border-[#E5D8D3] hover:bg-[#FAF6F2] text-[#383331] text-sm font-medium transition-colors whitespace-nowrap cursor-pointer"
             >
               <Quote className="w-4 h-4 text-[#B98283]" strokeWidth={1.7} aria-hidden="true" />
               <span>Frase</span>
@@ -1373,7 +1538,7 @@ export function VisionBoardPage({
             <button
               type="button"
               onClick={() => setShowLibrary((prev) => !prev)}
-              className={`inline-flex items-center gap-2 min-h-[42px] px-4 rounded-[12px] border text-sm font-medium transition-colors whitespace-nowrap cursor-pointer ${
+              className={`hidden sm:inline-flex items-center gap-2 min-h-[42px] px-4 rounded-[12px] border text-sm font-medium transition-colors whitespace-nowrap cursor-pointer ${
                 showLibrary
                   ? 'bg-[#FAF6F2] border-[#B98283] text-[#383331]'
                   : 'bg-[#FFFFFF] border-[#E5D8D3] text-[#80636A] hover:text-[#383331]'
@@ -1414,8 +1579,8 @@ export function VisionBoardPage({
         </div>
 
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pt-3 border-t border-[#ECE2DD]">
-          <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5" role="group" aria-label="Templates do Vision Board">
-            <span className="text-xs text-[#80636A] whitespace-nowrap mr-1">Estilo:</span>
+          <FilterChipsRail ariaLabel="Templates do Vision Board" fadeColor="#FFFFFF">
+            <span className="text-xs text-[#80636A] whitespace-nowrap shrink-0 mr-1">Estilo:</span>
             {TEMPLATES.map((tpl) => {
               const active = board.template === tpl.key;
               return (
@@ -1433,7 +1598,7 @@ export function VisionBoardPage({
                 </button>
               );
             })}
-          </div>
+          </FilterChipsRail>
 
           <div className="flex flex-wrap items-center gap-2">
             <button
@@ -1529,6 +1694,7 @@ export function VisionBoardPage({
       <section aria-label="Área do Vision Board">
         <div
           ref={stageRef}
+          data-board-canvas="true"
           onPointerDown={() => setSelectedId(null)}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
@@ -1628,7 +1794,7 @@ export function VisionBoardPage({
                         : SCRAPBOOK_DROP_SHADOW
                       : undefined,
                   }}
-                  className={`absolute flex flex-col ${
+                  className={`group absolute flex flex-col ${
                     isDraggingThis ? 'transition-none' : 'transition-all duration-200'
                   } ${
                     isLocked ? 'cursor-default' : 'cursor-grab active:cursor-grabbing'
@@ -1655,9 +1821,9 @@ export function VisionBoardPage({
                     />
                   )}
 
-                  {/* Lock / Private subtle corner indicators */}
+                  {/* Lock / Private subtle corner indicators (top-left to keep top-right X clear) */}
                   {(isLocked || item.is_private) && (
-                    <div className="pointer-events-none absolute top-2 right-2 z-30 flex items-center gap-1">
+                    <div className="pointer-events-none absolute top-2 left-2 z-30 flex items-center gap-1">
                       {item.is_private && (
                         <span
                           title="Conteúdo privado"
@@ -1675,6 +1841,35 @@ export function VisionBoardPage({
                         </span>
                       )}
                     </div>
+                  )}
+
+                  {/* Quick-remove X button (always accessible on images and texts, outside clip-path) */}
+                  {!isLocked && (
+                    <button
+                      type="button"
+                      onPointerDown={(e) => {
+                        e.stopPropagation();
+                      }}
+                      onMouseDown={(e) => {
+                        e.stopPropagation();
+                      }}
+                      onTouchStart={(e) => {
+                        e.stopPropagation();
+                      }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleQuickRemoveItem(item);
+                      }}
+                      aria-label={`Remover ${item.title || (item.type === 'image' ? 'imagem' : 'texto')} do Vision Board`}
+                      title="Remover do Vision Board"
+                      className={`absolute -top-2.5 -right-2.5 z-40 w-7 h-7 sm:w-6 sm:h-6 rounded-full bg-[#FFFFFF]/95 hover:bg-[#965F61] text-[#80636A] hover:text-[#FFFFFF] border border-[#E5D8D3] hover:border-[#965F61] shadow-sm flex items-center justify-center transition-all cursor-pointer touch-manipulation active:scale-90 ${
+                        isSelected
+                          ? 'opacity-100 scale-100'
+                          : 'opacity-90 sm:opacity-75 group-hover:opacity-100 focus-visible:opacity-100'
+                      }`}
+                    >
+                      <X className="w-3.5 h-3.5 pointer-events-none" strokeWidth={2.2} aria-hidden="true" />
+                    </button>
                   )}
 
                   {item.type === 'image' && item.image_url ? (
@@ -2084,7 +2279,12 @@ export function VisionBoardPage({
                 Inspirações com 1 clique
               </h2>
               <p className="text-sm text-[#80636A]">
-                Busque por tema, clique ou arraste para colar no Vision Board. Depois, transforme em meta quando quiser.
+                <span className="sm:hidden">
+                  Toque para adicionar ao Vision Board. Depois, transforme em meta quando quiser.
+                </span>
+                <span className="hidden sm:inline">
+                  Busque por tema, clique ou arraste para colar no Vision Board. Depois, transforme em meta quando quiser.
+                </span>
               </p>
             </div>
 
@@ -2133,11 +2333,7 @@ export function VisionBoardPage({
           </div>
 
           {/* Category Filter Tabs + Favoritos toggle */}
-          <div
-            role="group"
-            aria-label="Filtrar biblioteca por categoria"
-            className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1"
-          >
+          <FilterChipsRail ariaLabel="Filtrar biblioteca por categoria" fadeColor="#FFFFFF">
             <button
               type="button"
               onClick={() => setOnlyFavorites((prev) => !prev)}
@@ -2172,7 +2368,7 @@ export function VisionBoardPage({
                 </button>
               );
             })}
-          </div>
+          </FilterChipsRail>
 
           {/* Library Grid: 1-click OR Drag onto canvas */}
           {filteredLibrary.length === 0 ? (
@@ -2214,8 +2410,12 @@ export function VisionBoardPage({
                 return (
                   <div
                     key={libItem.id}
-                    draggable
+                    draggable={!isTouchPointer}
                     onDragStart={(e) => {
+                      if (isTouchPointer) {
+                        e.preventDefault();
+                        return;
+                      }
                       e.dataTransfer.setData('application/x-mova-lib-id', libItem.id);
                       e.dataTransfer.effectAllowed = 'copy';
                     }}

@@ -1,16 +1,40 @@
-import { useState, type FormEvent } from 'react';
-import { ArrowRight, Check, RefreshCw, Shuffle, Trash2 } from 'lucide-react';
-import { getAffirmationForMood, pickMicroAction } from '../data/wellness';
+import { useEffect, useRef, useState, type FormEvent, type TextareaHTMLAttributes } from 'react';
+import { ArrowRight, RefreshCw, Trash2 } from 'lucide-react';
+import { getAffirmationForMood } from '../data/wellness';
 import { formatDatePtBr, type CreateJournalEntryInput } from '../services/storage';
-import { GOAL_CATEGORIES } from '../types/mova';
-import type { GoalCategory, JournalMood, MovaDatabase } from '../types/mova';
+import type { JournalMood, MovaDatabase } from '../types/mova';
 
 interface DiaryPageProps {
   db: MovaDatabase;
   onAddEntry: (input: CreateJournalEntryInput) => void;
   onDeleteEntry: (entryId: string) => void;
-  onLogMicroAction: (category: GoalCategory, text: string) => void;
   onOpenWeeklyReview?: () => void;
+}
+
+function AutoTextarea({
+  value,
+  className = '',
+  rows = 1,
+  ...rest
+}: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${el.scrollHeight}px`;
+  }, [value]);
+
+  return (
+    <textarea
+      ref={ref}
+      rows={rows}
+      value={value}
+      className={`overflow-hidden resize-none ${className}`}
+      {...rest}
+    />
+  );
 }
 
 const MOOD_OPTIONS: { key: JournalMood; label: string }[] = [
@@ -43,7 +67,6 @@ export function DiaryPage({
   db,
   onAddEntry,
   onDeleteEntry,
-  onLogMicroAction,
   onOpenWeeklyReview,
 }: DiaryPageProps) {
   const [affirmationIdx, setAffirmationIdx] = useState(
@@ -54,20 +77,11 @@ export function DiaryPage({
   const [activeMoodLabel, setActiveMoodLabel] = useState<string | null>(null);
 
   const [mood, setMood] = useState<JournalMood>('calma');
-  const [microArea, setMicroArea] = useState<GoalCategory>('Saúde e autocuidado');
-  const [microSeed, setMicroSeed] = useState(0);
-  const [completedMicroKey, setCompletedMicroKey] = useState<string | null>(null);
-  const [microFeedback, setMicroFeedback] = useState('');
-
   const [title, setTitle] = useState('');
   const [gratitude, setGratitude] = useState('');
   const [content, setContent] = useState('');
   const [filterMood, setFilterMood] = useState<'todas' | JournalMood>('todas');
   const [feedback, setFeedback] = useState('');
-
-  const activeMicroAction = pickMicroAction(microArea, microSeed);
-  const currentMicroKey = `${microArea}::${microSeed}`;
-  const isCurrentMicroDone = completedMicroKey === currentMicroKey;
 
   const handleSelectMood = (option: { key: JournalMood; label: string }) => {
     const nextSeed = mood === option.key ? affirmationSeed + 1 : 0;
@@ -88,22 +102,6 @@ export function DiaryPage({
     const nextIdx = (affirmationIdx + 1) % DAILY_AFFIRMATIONS.length;
     setAffirmationIdx(nextIdx);
     setAffirmationDraft(DAILY_AFFIRMATIONS[nextIdx]);
-  };
-
-  const handleCompleteMicroAction = () => {
-    onLogMicroAction(microArea, activeMicroAction);
-    setCompletedMicroKey(currentMicroKey);
-    const msg = 'Passo registrado no seu progresso ♡';
-    setMicroFeedback(msg);
-    window.setTimeout(() => {
-      setMicroFeedback((curr) => (curr === msg ? '' : curr));
-    }, 4500);
-  };
-
-  const handleShuffleMicroAction = () => {
-    setMicroSeed((prev) => prev + 1);
-    setCompletedMicroKey(null);
-    setMicroFeedback('');
   };
 
   const handleInsertPrompt = (prompt: string) => {
@@ -191,93 +189,6 @@ export function DiaryPage({
         </div>
       </section>
 
-      {/* Micro-ação sugerida por área com botão "Fiz isso hoje" */}
-      <section aria-label="Micro-ação sugerida por área" className="mova-card p-5 sm:p-6 space-y-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-[11px] font-semibold tracking-[0.16em] text-[#B98283]">
-            MICRO-AÇÃO SUGERIDA · {microArea.toUpperCase()}
-          </p>
-          <button
-            type="button"
-            onClick={handleShuffleMicroAction}
-            aria-label="Sortear outra micro-ação"
-            title="Sortear outra micro-ação"
-            className="inline-flex items-center gap-1 min-h-[32px] px-2.5 rounded-[10px] border border-[#E5D8D3] bg-[#FAF6F2] hover:bg-[#F2E8E4] text-[11px] text-[#80636A] hover:text-[#383331] cursor-pointer whitespace-nowrap"
-          >
-            <Shuffle className="w-3 h-3" aria-hidden="true" />
-            <span>Sortear outra</span>
-          </button>
-        </div>
-
-        <p className="text-sm text-[#383331] leading-relaxed">
-          {activeMicroAction}
-        </p>
-
-        <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pt-0.5 pb-0.5">
-          {GOAL_CATEGORIES.map((cat) => {
-            const active = microArea === cat;
-            return (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => {
-                  setMicroArea(cat);
-                  setMicroSeed(0);
-                  setMicroFeedback('');
-                }}
-                className={`min-h-[34px] px-3 rounded-[10px] text-xs whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                  active
-                    ? 'bg-[#383331] text-[#FFFFFF] font-medium'
-                    : 'bg-[#FAF6F2] text-[#80636A] border border-[#E5D8D3] hover:text-[#383331]'
-                }`}
-              >
-                {cat === 'Saúde e autocuidado' ? 'Saúde' : cat}
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="pt-2 border-t border-[#ECE2DD] flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              onClick={handleCompleteMicroAction}
-              disabled={isCurrentMicroDone}
-              className={`inline-flex items-center gap-1.5 min-h-[36px] px-3.5 rounded-[10px] text-xs font-medium transition-colors whitespace-nowrap ${
-                isCurrentMicroDone
-                  ? 'bg-[#F2E8E4] text-[#965F61] cursor-default'
-                  : 'bg-[#B98283] hover:bg-[#A56E6F] text-[#FFFFFF] cursor-pointer'
-              }`}
-            >
-              <Check className="w-3.5 h-3.5" strokeWidth={2.2} aria-hidden="true" />
-              <span>{isCurrentMicroDone ? 'Feito hoje' : 'Fiz isso hoje'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setContent((prev) =>
-                  prev.trim()
-                    ? `${prev.trim()}\n\nMicro-ação (${microArea}): ${activeMicroAction}`
-                    : `Micro-ação (${microArea}): ${activeMicroAction}`,
-                );
-                setFeedback('Micro-ação adicionada à sua reflexão.');
-                window.setTimeout(() => setFeedback(''), 2800);
-              }}
-              className="text-xs font-medium text-[#965F61] underline underline-offset-4 hover:text-[#383331] cursor-pointer whitespace-nowrap"
-            >
-              Usar na reflexão
-            </button>
-          </div>
-
-          {microFeedback && (
-            <p role="status" className="text-xs font-medium text-[#965F61] animate-mova-in">
-              {microFeedback}
-            </p>
-          )}
-        </div>
-      </section>
-
       <div className="grid grid-cols-1 lg:grid-cols-[1.05fr_0.95fr] gap-6 items-start">
         {/* Composer Form */}
         <form onSubmit={handleSubmit} className="mova-card p-6 sm:p-7 space-y-5">
@@ -308,54 +219,40 @@ export function DiaryPage({
             </div>
           </div>
 
-          {/* Affirmation input */}
+          {/* Affirmation auto-resizing textarea */}
           <div className="space-y-1.5">
             <label htmlFor="diary-affirmation" className="text-xs font-medium text-[#80636A]">
               Sua afirmação para hoje
             </label>
-            <input
+            <AutoTextarea
               id="diary-affirmation"
-              type="text"
+              rows={2}
               value={affirmationDraft}
               onChange={(e) => setAffirmationDraft(e.target.value)}
               placeholder="Escreva uma afirmação em tempo presente..."
-              className="w-full min-h-[44px] rounded-[12px] border border-[#E5D8D3] bg-[#FFFFFF] px-3.5 text-sm text-[#383331] placeholder:text-[#80636A]/60"
+              className="w-full min-h-[52px] rounded-[12px] border border-[#E5D8D3] bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[#383331] placeholder:text-[#80636A]/60 leading-relaxed"
             />
           </div>
 
-          {/* Gratitude input */}
+          {/* Gratitude auto-resizing textarea */}
           <div className="space-y-1.5">
             <label htmlFor="diary-gratitude" className="text-xs font-medium text-[#80636A]">
               Gratidão do dia
             </label>
-            <input
+            <AutoTextarea
               id="diary-gratitude"
-              type="text"
+              rows={2}
               value={gratitude}
               onChange={(e) => {
                 setGratitude(e.target.value);
                 if (feedback) setFeedback('');
               }}
               placeholder="Uma ou mais alegrias pelas quais você é grata hoje..."
-              className="w-full min-h-[44px] rounded-[12px] border border-[#E5D8D3] bg-[#FFFFFF] px-3.5 text-sm text-[#383331] placeholder:text-[#80636A]/60"
+              className="w-full min-h-[52px] rounded-[12px] border border-[#E5D8D3] bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[#383331] placeholder:text-[#80636A]/60 leading-relaxed"
             />
           </div>
 
-          {/* Quick Reflection title & body */}
-          <div className="space-y-1.5">
-            <label htmlFor="diary-title" className="text-xs font-medium text-[#80636A]">
-              Título curto (opcional)
-            </label>
-            <input
-              id="diary-title"
-              type="text"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Ex.: Manhã de clareza"
-              className="w-full min-h-[44px] rounded-[12px] border border-[#E5D8D3] bg-[#FFFFFF] px-3.5 text-sm text-[#383331] placeholder:text-[#80636A]/60"
-            />
-          </div>
-
+          {/* Reflection auto-resizing textarea */}
           <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label htmlFor="diary-content" className="text-xs font-medium text-[#80636A]">
@@ -374,7 +271,7 @@ export function DiaryPage({
                 ))}
               </div>
             </div>
-            <textarea
+            <AutoTextarea
               id="diary-content"
               rows={4}
               value={content}
@@ -383,15 +280,32 @@ export function DiaryPage({
                 if (feedback) setFeedback('');
               }}
               placeholder="Escreva com leveza sobre seu dia..."
-              className="w-full rounded-[12px] border border-[#E5D8D3] bg-[#FFFFFF] px-3.5 py-3 text-sm text-[#383331] placeholder:text-[#80636A]/60 resize-none leading-relaxed"
+              className="w-full min-h-[112px] rounded-[12px] border border-[#E5D8D3] bg-[#FFFFFF] px-3.5 py-3 text-sm text-[#383331] placeholder:text-[#80636A]/60 leading-relaxed"
             />
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-            <span className="text-xs text-[#80636A] min-h-[1rem]">{feedback}</span>
+          {/* Optional short title */}
+          <div className="space-y-1.5">
+            <label htmlFor="diary-title" className="text-xs font-medium text-[#80636A]">
+              Título curto (opcional)
+            </label>
+            <input
+              id="diary-title"
+              type="text"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Ex.: Manhã de clareza"
+              className="w-full min-h-[44px] rounded-[12px] border border-[#E5D8D3] bg-[#FFFFFF] px-3.5 text-sm text-[#383331] placeholder:text-[#80636A]/60"
+            />
+          </div>
+
+          <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2.5 pt-1">
+            <span className="text-xs text-[#80636A] min-h-[1rem] text-center sm:text-left">
+              {feedback}
+            </span>
             <button
               type="submit"
-              className="min-h-[46px] px-6 rounded-[12px] bg-[#B98283] hover:bg-[#A56E6F] text-[#FFFFFF] text-sm font-medium transition-colors cursor-pointer"
+              className="w-full sm:w-auto min-h-[46px] px-6 rounded-[12px] bg-[#B98283] hover:bg-[#A56E6F] text-[#FFFFFF] text-sm font-medium transition-colors cursor-pointer"
             >
               Salvar página
             </button>

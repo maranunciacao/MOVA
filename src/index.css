@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
   --color-mova-bg: #f5efe9;
@@ -27,6 +28,7 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     scroll-behavior: smooth;
+    transition: background-color 220ms ease, color 220ms ease;
   }
 
   body {
@@ -111,6 +113,245 @@
   animation: movaFadeIn 220ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+/* --------------------------------------------------------------------------
+   Warm Editorial Dark Mode (Modo Noturno)
+   Note: [data-board-canvas="true"] descendants are preserved so Vision Board
+   background swatches and scrapbook paper cutouts stay true to print colors.
+   -------------------------------------------------------------------------- */
+html.dark {
+  --color-mova-bg: #191516;
+  --color-mova-surface: #231e20;
+  --color-mova-primary: #c99596;
+  --color-mova-primary-hover: #d4a4a5;
+  --color-mova-primary-deep: #e0b5b6;
+  --color-mova-secondary: #3b3135;
+  --color-mova-secondary-soft: #2e272a;
+  --color-mova-support: #b8a7aa;
+  --color-mova-text: #f4ece7;
+  --color-mova-border: #3a3134;
+  --color-mova-divider: #2e2629;
+  color-scheme: dark;
+}
+
+html.dark .mova-card {
+  background-color: #231e20;
+  box-shadow: 0 4px 20px -6px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(68, 56, 61, 0.72);
+}
+
+html.dark .mova-card-hover:hover {
+  box-shadow: 0 12px 28px -8px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(201, 149, 150, 0.48);
+}
+
+/* Primary app background & surfaces */
+html.dark .bg-\[\#F5EFE9\]:not([data-board-canvas="true"] *),
+html.dark .bg-\[\#F8EFEA\]:not([data-board-canvas="true"] *),
+html.dark .bg-\[\#EFE8E2\]:not([data-board-canvas="true"] *),
+html.dark .bg-\[\#EDE4DC\]:not([data-board-canvas="true"] *) {
+  background-color: #191516;
+}
+
+html.dark .bg-\[\#F5EFE9\]\/92:not([data-board-canvas="true"] *) {
+  background-color: rgba(25, 21, 22, 0.92);
+}
+
+html.dark .bg-\[\#F5EFE9\]\/55:not([data-board-canvas="true"] *) {
+  background-color: rgba(25, 21, 22, 0.65);
+}
+
+html.dark .bg-\[\#FFFFFF\]:not([data-board-canvas="true"] *),
+html.dark .bg-\[\#FAF6F2\]:not([data-board-canvas="true"] *),
+html.dark .bg-\[\#FAF7F4\]:not([data-board-canvas="true"] *) {
+  background-color: #231e20;
+}
+
+html.dark .bg-\[\#FFFFFF\]\/98:not([data-board-canvas="true"] *),
+html.dark .bg-\[\#FFFFFF\]\/95:not([data-board-canvas="true"] *),
+html.dark .bg-\[\#FFFFFF\]\/92:not([data-board-canvas="true"] *),
+html.dark .bg-\[\#FFFFFF\]\/90:not([data-board-canvas="true"] *),
+html.dark .bg-\[\#FFFFFF\]\/80:not([data-board-canvas="true"] *) {
+  background-color: rgba(35, 30, 32, 0.94);
+}
+
+html.dark .bg-\[\#FAF5F2\]\/85:not([data-board-canvas="true"] *),
+html.dark .bg-\[\#FAF6F2\]\/55:not([data-board-canvas="true"] *),
+html.dark .bg-\[\#FAF7F4\]\/75:not([data-board-canvas="true"] *),
+html.dark .bg-\[\#FAF7F4\]\/55:not([data-board-canvas="true"] *) {
+  background-color: rgba(42, 35, 38, 0.85);
+}
+
+html.dark .bg-\[\#F2E8E4\]:not([data-board-canvas="true"] *),
+html.dark .bg-\[\#F5EAE7\]:not([data-board-canvas="true"] *),
+html.dark .bg-\[\#ECE2DD\]:not([data-board-canvas="true"] *),
+html.dark .bg-\[\#E5D8D3\]:not([data-board-canvas="true"] *) {
+  background-color: #2e272a;
+}
+
+html.dark .bg-\[\#E8D5D0\]:not([data-board-canvas="true"] *),
+html.dark .bg-\[\#DFC5C1\]:not([data-board-canvas="true"] *) {
+  background-color: #3b3135;
+}
+
+html.dark .bg-\[\#E8D5D0\]\/45:not([data-board-canvas="true"] *),
+html.dark .bg-\[\#E8D5D0\]\/65:not([data-board-canvas="true"] *),
+html.dark .bg-\[\#E8D5D0\]\/70:not([data-board-canvas="true"] *),
+html.dark .bg-\[\#E8D5D0\]\/85:not([data-board-canvas="true"] *) {
+  background-color: rgba(59, 49, 53, 0.72);
+}
+
+html.dark .bg-\[\#FBF3F3\]:not([data-board-canvas="true"] *) {
+  background-color: #2c2023;
+}
+
+html.dark .bg-\[\#F5E3E3\]:not([data-board-canvas="true"] *) {
+  background-color: #3d282c;
+}
+
+/* Hover variants for light backgrounds */
+html.dark .hover\:bg-\[\#FAF6F2\]:hover:not([data-board-canvas="true"] *),
+html.dark .hover\:bg-\[\#FAF7F4\]:hover:not([data-board-canvas="true"] *) {
+  background-color: #2e272a;
+}
+
+html.dark .hover\:bg-\[\#F2E8E4\]:hover:not([data-board-canvas="true"] *),
+html.dark .hover\:bg-\[\#F5EFE9\]:hover:not([data-board-canvas="true"] *) {
+  background-color: #342c2f;
+}
+
+html.dark .hover\:bg-\[\#E8D5D0\]:hover:not([data-board-canvas="true"] *),
+html.dark .hover\:bg-\[\#E8D5D0\]\/45:hover:not([data-board-canvas="true"] *) {
+  background-color: #463a3e;
+}
+
+html.dark .hover\:bg-\[\#F5E3E3\]:hover:not([data-board-canvas="true"] *) {
+  background-color: #4a3035;
+}
+
+/* Dark gradients used on FilterChipsRail fades and banners */
+html.dark .from-\[\#F2E8E4\]:not([data-board-canvas="true"] *) {
+  --tw-gradient-from: #2e272a var(--tw-gradient-from-position);
+}
+html.dark .from-\[\#FFFFFF\]:not([data-board-canvas="true"] *) {
+  --tw-gradient-from: #231e20 var(--tw-gradient-from-position);
+}
+html.dark .to-\[\#DFC5C1\]:not([data-board-canvas="true"] *) {
+  --tw-gradient-to: #3b3135 var(--tw-gradient-to-position);
+}
+html.dark .via-\[\#E8D5D0\]:not([data-board-canvas="true"] *) {
+  --tw-gradient-via: #342a2e var(--tw-gradient-via-position);
+}
+
+/* Text colors */
+html.dark .text-\[\#383331\]:not([data-board-canvas="true"] *),
+html.dark .hover\:text-\[\#383331\]:hover:not([data-board-canvas="true"] *) {
+  color: #f4ece7;
+}
+
+html.dark .text-\[\#383331\]\/90:not([data-board-canvas="true"] *) {
+  color: rgba(244, 236, 231, 0.9);
+}
+
+html.dark .text-\[\#80636A\]:not([data-board-canvas="true"] *) {
+  color: #b8a7aa;
+}
+
+html.dark .text-\[\#80636A\]\/70:not([data-board-canvas="true"] *) {
+  color: rgba(184, 167, 170, 0.78);
+}
+
+html.dark .text-\[\#80636A\]\/65:not([data-board-canvas="true"] *) {
+  color: rgba(184, 167, 170, 0.72);
+}
+
+html.dark .text-\[\#80636A\]\/60:not([data-board-canvas="true"] *) {
+  color: rgba(184, 167, 170, 0.66);
+}
+
+html.dark .text-\[\#80636A\]\/50:not([data-board-canvas="true"] *) {
+  color: rgba(184, 167, 170, 0.56);
+}
+
+html.dark .text-\[\#965F61\]:not([data-board-canvas="true"] *) {
+  color: #e2b3b4;
+}
+
+html.dark .text-\[\#B98283\]:not([data-board-canvas="true"] *),
+html.dark .hover\:text-\[\#B98283\]:hover:not([data-board-canvas="true"] *) {
+  color: #d39fa0;
+}
+
+html.dark .text-\[\#CFC2BC\]:not([data-board-canvas="true"] *) {
+  color: #6d5f63;
+}
+
+/* Borders, dividers, rings */
+html.dark .border-\[\#E5D8D3\]:not([data-board-canvas="true"] *),
+html.dark .border-\[\#E8D5D0\]:not([data-board-canvas="true"] *),
+html.dark .border-\[\#D3C6C0\]:not([data-board-canvas="true"] *),
+html.dark .border-\[\#CFC2BC\]:not([data-board-canvas="true"] *) {
+  border-color: #3a3134;
+}
+
+html.dark .border-\[\#E5D8D3\]\/70:not([data-board-canvas="true"] *),
+html.dark .border-\[\#E5D8D3\]\/90:not([data-board-canvas="true"] *) {
+  border-color: rgba(58, 49, 52, 0.85);
+}
+
+html.dark .border-\[\#ECE2DD\]:not([data-board-canvas="true"] *),
+html.dark .border-\[\#ECE2DD\]\/70:not([data-board-canvas="true"] *) {
+  border-color: #2e2629;
+}
+
+html.dark .divide-\[\#ECE2DD\] > :not(:first-child) {
+  border-color: #2e2629;
+}
+
+html.dark .divide-\[\#965F61\]\/15 > :not(:first-child) {
+  border-color: rgba(226, 179, 180, 0.16);
+}
+
+html.dark .ring-\[\#E5D8D3\]:not([data-board-canvas="true"] *) {
+  --tw-ring-color: #3a3134;
+}
+
+html.dark .ring-offset-\[\#F5EFE9\] {
+  --tw-ring-offset-color: #191516;
+}
+
+/* Form controls */
+html.dark input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
+html.dark textarea,
+html.dark select {
+  color: #f4ece7;
+}
+
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: rgba(184, 167, 170, 0.62);
+}
+
+/* Keep solid mauve/espresso buttons crisp in dark mode */
+html.dark .bg-\[\#B98283\] {
+  background-color: #b98283;
+}
+html.dark .hover\:bg-\[\#A56E6F\]:hover {
+  background-color: #a56e6f;
+}
+html.dark .bg-\[\#965F61\] {
+  background-color: #965f61;
+}
+html.dark .hover\:bg-\[\#7F4D4F\]:hover {
+  background-color: #7f4d4f;
+}
+html.dark .bg-\[\#383331\] {
+  background-color: #463a3e;
+}
+
+/* Vision Board frame border adapts gently while inside stays true to print */
+html.dark [data-board-canvas="true"] {
+  border-color: #463a3e;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 8px 32px -12px rgba(0, 0, 0, 0.55);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-mova-in {
     animation: none;
@@ -126,5 +367,6 @@
 
   html {
     scroll-behavior: auto;
+    transition: none;
   }
 }

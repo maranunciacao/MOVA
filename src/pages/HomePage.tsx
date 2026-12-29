@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ArrowRight, Plus, Briefcase, Wallet, BookOpen, Compass, Check, Shuffle } from 'lucide-react';
+import { FilterChipsRail } from '../components/FilterChipsRail';
 import { QuarterFocusCard } from '../components/QuarterFocusCard';
 import { SafeImage } from '../components/SafeImage';
 import { UpcomingDeadlinesBanner } from '../components/UpcomingDeadlinesBanner';
@@ -98,48 +99,48 @@ export function HomePage({
   };
 
   return (
-    <div className="p-6 lg:p-10 animate-mova-in space-y-8 lg:space-y-10">
+    <div className="p-4 sm:p-6 lg:p-10 animate-mova-in space-y-5 sm:space-y-7 lg:space-y-8">
       {/* Greeting Header */}
-      <header className="space-y-2 max-w-2xl">
+      <header className="space-y-1 max-w-2xl">
         <p className="text-[11px] font-semibold tracking-[0.18em] text-[#80636A]">
           BEM-VINDA DE VOLTA ♡
         </p>
-        <h1 className="font-serif text-[36px] sm:text-[42px] lg:text-[48px] font-medium leading-[1.08] text-[#383331] tracking-[-0.01em]">
+        <h1 className="font-serif text-[32px] sm:text-[40px] lg:text-[46px] font-medium leading-[1.08] text-[#383331] tracking-[-0.01em]">
           Seus sonhos em movimento.
         </h1>
-        <p className="text-[15px] sm:text-base text-[#80636A] leading-relaxed pt-1">
+        <p className="text-sm sm:text-[15px] text-[#80636A] leading-relaxed">
           Um passo de cada vez. Uma vida com intenção.
         </p>
       </header>
 
       {/* Primary Hero Card: Vision Board 2027 */}
       <section aria-labelledby="vision-board-heading">
-        <div className="mova-card overflow-hidden grid grid-cols-1 md:grid-cols-[1.15fr_0.85fr] items-stretch">
-          <div className="p-6 sm:p-8 lg:p-9 flex flex-col justify-between gap-6">
-            <div className="space-y-3">
+        <div className="mova-card overflow-hidden grid grid-cols-1 md:grid-cols-[1.2fr_0.8fr] items-stretch">
+          <div className="p-5 sm:p-7 flex flex-col justify-between gap-4">
+            <div className="space-y-2">
               <p
                 id="vision-board-heading"
                 className="text-[11px] font-semibold tracking-[0.18em] text-[#B98283]"
               >
                 SEU VISION BOARD {board.year}
               </p>
-              <h2 className="font-serif text-[28px] sm:text-[32px] font-medium leading-[1.16] text-[#383331]">
+              <h2 className="font-serif text-[24px] sm:text-[30px] font-medium leading-[1.15] text-[#383331]">
                 {boardItemCount === 0
                   ? 'Transforme seus sonhos em um espaço visual calmo e inspirador'
                   : `${boardItemCount} ${boardItemCount === 1 ? 'inspiração reunida' : 'inspirações reunidas'} para ${board.year}`}
               </h2>
-              <p className="text-sm sm:text-[15px] text-[#80636A] leading-relaxed max-w-md">
+              <p className="text-xs sm:text-sm text-[#80636A] leading-relaxed max-w-md">
                 {boardItemCount === 0
                   ? 'Reúna referências, afirmações e intenções para manter foco no que realmente importa ao longo do ano.'
                   : 'Continue cultivando seu Vision Board com novas imagens, palavras-âncora e escolhas intencionais.'}
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-4 pt-1">
+            <div className="flex flex-wrap items-center gap-3">
               <button
                 type="button"
                 onClick={() => onNavigate('quadro')}
-                className="inline-flex items-center justify-center gap-2 min-h-[46px] px-6 py-2.5 rounded-[12px] bg-[#B98283] hover:bg-[#A56E6F] active:scale-[0.99] text-[#FFFFFF] text-sm font-medium transition-all whitespace-nowrap cursor-pointer"
+                className="inline-flex items-center justify-center gap-2 min-h-[42px] px-5 py-2 rounded-[12px] bg-[#B98283] hover:bg-[#A56E6F] active:scale-[0.99] text-[#FFFFFF] text-sm font-medium transition-all whitespace-nowrap cursor-pointer"
               >
                 <span>
                   {boardItemCount === 0
@@ -157,7 +158,7 @@ export function HomePage({
             </div>
           </div>
 
-          <div className="relative min-h-[200px] md:min-h-[260px] overflow-hidden bg-[#E8D5D0]">
+          <div className="relative min-h-[140px] sm:min-h-[180px] md:min-h-[220px] overflow-hidden bg-[#E8D5D0]">
             <SafeImage
               src="/src/assets/images/mova_hero_vision_board_1798461036709.jpg"
               alt="Vision board em painel de linho com fotos de viagens, casa iluminada, trabalho, bem-estar, flores secas e cartões em tons neutros"
@@ -172,40 +173,21 @@ export function HomePage({
         </div>
       </section>
 
-      {/* Prazos próximos (só exibe se houver metas vencidas ou nos próximos 30 dias) */}
-      <UpcomingDeadlinesBanner
-        goals={db.goals}
-        boardItems={db.board_items}
-        onCompleteGoal={onCompleteGoal}
-        onSnoozeGoal={onSnoozeGoal}
-        onOpenGoals={() => onNavigate('metas')}
-        maxItems={3}
-      />
-
-      {/* Resumo compacto do Foco do Trimestre -> edição completa em Metas */}
-      <QuarterFocusCard
-        focusAreas={user.quarter_focus_areas ?? []}
-        monthlyNoItems={user.monthly_no_items ?? []}
-        onSaveFocusAreas={onSaveFocusAreas}
-        onSaveMonthlyNoItems={onSaveMonthlyNoItems}
-        onOpenCategory={onOpenCategory}
-        onEditFocus={() => onNavigate('metas')}
-        summaryOnly
-      />
-
-      {/* Quick 1-Tap Emotional Check-In & Daily Micro-Action */}
-      <section aria-label="Check-in rápido e micro-ação do dia" className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <div className="mova-card p-6 sm:p-7 space-y-4">
-          <div className="space-y-1">
-            <p className="text-[11px] font-semibold tracking-[0.18em] text-[#B98283]">
-              CHECK-IN DE 1 TOQUE
-            </p>
-            <h2 className="font-serif text-[25px] font-medium text-[#383331] leading-tight">
-              Como você está agora?
-            </h2>
+      {/* Compact Quick 1-Tap Emotional Check-In & Daily Micro-Action */}
+      <section aria-label="Check-in rápido e micro-ação do dia" className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="mova-card p-4 sm:p-5 space-y-3">
+          <div className="flex items-baseline justify-between gap-2">
+            <div>
+              <p className="text-[10px] font-semibold tracking-[0.18em] text-[#B98283]">
+                CHECK-IN DE 1 TOQUE
+              </p>
+              <h2 className="font-serif text-[21px] sm:text-[23px] font-medium text-[#383331] leading-tight">
+                Como você está agora?
+              </h2>
+            </div>
           </div>
 
-          <div role="group" aria-label="Como você está se sentindo agora" className="flex flex-wrap gap-2">
+          <div role="group" aria-label="Como você está se sentindo agora" className="flex flex-wrap gap-1.5">
             {QUICK_CHECKIN_OPTIONS.map((option) => {
               const active = selectedCheckIn === option.key;
               return (
@@ -222,7 +204,7 @@ export function HomePage({
                     }
                     setCheckInSaved(false);
                   }}
-                  className={`min-h-[40px] px-4 rounded-[12px] text-sm border transition-colors cursor-pointer ${
+                  className={`min-h-[34px] px-3 rounded-[10px] text-xs sm:text-sm border transition-colors cursor-pointer ${
                     active
                       ? 'bg-[#F2E8E4] border-[#B98283] text-[#383331] font-medium'
                       : 'bg-[#FFFFFF] border-[#E5D8D3] text-[#80636A] hover:text-[#383331]'
@@ -235,8 +217,8 @@ export function HomePage({
           </div>
 
           {activeCheckInOption ? (
-            <div className="pt-3 border-t border-[#ECE2DD] space-y-3 animate-mova-in">
-              <p className="font-serif italic text-[21px] text-[#383331] leading-snug">
+            <div className="pt-2.5 border-t border-[#ECE2DD] space-y-2 animate-mova-in">
+              <p className="font-serif italic text-[19px] text-[#383331] leading-snug">
                 “{activeAffirmation}”
               </p>
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -265,19 +247,19 @@ export function HomePage({
               </div>
             </div>
           ) : (
-            <p className="text-xs text-[#80636A] pt-1">
+            <p className="text-xs text-[#80636A]">
               Toque em uma palavra para receber uma afirmação curta feita para o seu momento.
             </p>
           )}
         </div>
 
-        <div className="mova-card p-6 sm:p-7 space-y-4">
-          <div className="flex items-start justify-between gap-3">
-            <div className="space-y-1">
-              <p className="text-[11px] font-semibold tracking-[0.18em] text-[#B98283]">
+        <div className="mova-card p-4 sm:p-5 space-y-3">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <p className="text-[10px] font-semibold tracking-[0.18em] text-[#B98283]">
                 MICRO-AÇÃO SUGERIDA
               </p>
-              <h2 className="font-serif text-[25px] font-medium text-[#383331] leading-tight">
+              <h2 className="font-serif text-[21px] sm:text-[23px] font-medium text-[#383331] leading-tight">
                 Um passo leve em {microArea}
               </h2>
             </div>
@@ -287,17 +269,13 @@ export function HomePage({
               onClick={handleShuffleMicroAction}
               aria-label="Sortear outra micro-ação"
               title="Sortear outra micro-ação"
-              className="min-w-[34px] min-h-[34px] rounded-[10px] border border-[#E5D8D3] bg-[#FAF6F2] hover:bg-[#F2E8E4] text-[#80636A] hover:text-[#383331] flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+              className="min-w-[32px] min-h-[32px] rounded-[10px] border border-[#E5D8D3] bg-[#FAF6F2] hover:bg-[#F2E8E4] text-[#80636A] hover:text-[#383331] flex items-center justify-center shrink-0 transition-colors cursor-pointer"
             >
               <Shuffle className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
           </div>
 
-          <div
-            role="group"
-            aria-label="Escolher área para ver micro-ação"
-            className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-1"
-          >
+          <FilterChipsRail ariaLabel="Escolher área para ver micro-ação" fadeColor="#FFFFFF">
             {GOAL_CATEGORIES.map((cat) => {
               const active = microArea === cat;
               return (
@@ -309,7 +287,7 @@ export function HomePage({
                     setMicroSeed(0);
                     setMicroFeedback('');
                   }}
-                  className={`min-h-[34px] px-3 rounded-[10px] text-xs whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                  className={`min-h-[32px] px-2.5 rounded-[10px] text-xs whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                     active
                       ? 'bg-[#383331] text-[#FFFFFF] font-medium'
                       : 'bg-[#FAF6F2] text-[#80636A] border border-[#E5D8D3] hover:text-[#383331]'
@@ -319,20 +297,20 @@ export function HomePage({
                 </button>
               );
             })}
-          </div>
+          </FilterChipsRail>
 
-          <div className="pt-3 border-t border-[#ECE2DD] space-y-3">
+          <div className="pt-2.5 border-t border-[#ECE2DD] space-y-2.5">
             <p className="text-sm text-[#383331] leading-relaxed">
               {activeMicroAction}
             </p>
 
-            <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2.5">
                 <button
                   type="button"
                   onClick={handleCompleteMicroAction}
                   disabled={isCurrentMicroDone}
-                  className={`inline-flex items-center gap-1.5 min-h-[36px] px-3.5 rounded-[10px] text-xs font-medium transition-colors whitespace-nowrap ${
+                  className={`inline-flex items-center gap-1.5 min-h-[34px] px-3 rounded-[10px] text-xs font-medium transition-colors whitespace-nowrap ${
                     isCurrentMicroDone
                       ? 'bg-[#F2E8E4] text-[#965F61] cursor-default'
                       : 'bg-[#B98283] hover:bg-[#A56E6F] text-[#FFFFFF] cursor-pointer'
@@ -370,6 +348,27 @@ export function HomePage({
           </div>
         </div>
       </section>
+
+      {/* Prazos próximos (só exibe se houver metas vencidas ou nos próximos 30 dias) */}
+      <UpcomingDeadlinesBanner
+        goals={db.goals}
+        boardItems={db.board_items}
+        onCompleteGoal={onCompleteGoal}
+        onSnoozeGoal={onSnoozeGoal}
+        onOpenGoals={() => onNavigate('metas')}
+        maxItems={3}
+      />
+
+      {/* Resumo compacto do Foco do Trimestre -> edição completa em Metas */}
+      <QuarterFocusCard
+        focusAreas={user.quarter_focus_areas ?? []}
+        monthlyNoItems={user.monthly_no_items ?? []}
+        onSaveFocusAreas={onSaveFocusAreas}
+        onSaveMonthlyNoItems={onSaveMonthlyNoItems}
+        onOpenCategory={onOpenCategory}
+        onEditFocus={() => onNavigate('metas')}
+        summaryOnly
+      />
 
       {/* Section: Minhas metas */}
       <section aria-labelledby="my-goals-heading" className="space-y-4">
@@ -507,52 +506,52 @@ export function HomePage({
         </div>
       </section>
 
-      {/* Quiet Companion Row: Diário & Evolução */}
-      <section aria-label="Atalhos da jornada" className="grid grid-cols-1 md:grid-cols-2 gap-5">
+      {/* Quiet Companion Row: Diário & Evolução (2-column grid on mobile and desktop) */}
+      <section aria-label="Atalhos da jornada" className="grid grid-cols-2 gap-3 sm:gap-5">
         <button
           type="button"
           onClick={() => onNavigate('diario')}
-          className="mova-card mova-card-hover p-6 flex items-center justify-between gap-4 text-left cursor-pointer"
+          className="mova-card mova-card-hover p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-left cursor-pointer"
         >
-          <div className="flex items-start gap-4 min-w-0">
-            <span className="w-10 h-10 rounded-[12px] bg-[#F2E8E4] text-[#B98283] flex items-center justify-center shrink-0">
-              <BookOpen className="w-[18px] h-[18px]" strokeWidth={1.7} aria-hidden="true" />
+          <div className="flex flex-col sm:flex-row sm:items-start gap-2.5 sm:gap-4 min-w-0">
+            <span className="w-9 h-9 sm:w-10 sm:h-10 rounded-[11px] bg-[#F2E8E4] text-[#B98283] flex items-center justify-center shrink-0">
+              <BookOpen className="w-[17px] h-[17px]" strokeWidth={1.7} aria-hidden="true" />
             </span>
-            <div className="min-w-0 space-y-1">
-              <h3 className="font-serif text-[22px] font-medium text-[#383331] leading-snug">
-                Diário de intenção
+            <div className="min-w-0 space-y-0.5 sm:space-y-1">
+              <h3 className="font-serif text-[19px] sm:text-[22px] font-medium text-[#383331] leading-tight">
+                Diário
               </h3>
-              <p className="text-sm text-[#80636A] leading-snug mova-num">
+              <p className="text-xs sm:text-sm text-[#80636A] leading-snug mova-num">
                 {journalCount === 0
-                  ? 'Registre como você quer se sentir hoje'
+                  ? 'Registre hoje'
                   : `${journalCount} ${journalCount === 1 ? 'reflexão salva' : 'reflexões salvas'}`}
               </p>
             </div>
           </div>
-          <Plus className="w-5 h-5 text-[#80636A] shrink-0" strokeWidth={1.7} aria-hidden="true" />
+          <Plus className="hidden sm:block w-5 h-5 text-[#80636A] shrink-0" strokeWidth={1.7} aria-hidden="true" />
         </button>
 
         <button
           type="button"
           onClick={() => onNavigate('evolucao')}
-          className="mova-card mova-card-hover p-6 flex items-center justify-between gap-4 text-left cursor-pointer"
+          className="mova-card mova-card-hover p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-left cursor-pointer"
         >
-          <div className="flex items-start gap-4 min-w-0">
-            <span className="w-10 h-10 rounded-[12px] bg-[#F2E8E4] text-[#B98283] flex items-center justify-center shrink-0">
-              <Compass className="w-[18px] h-[18px]" strokeWidth={1.7} aria-hidden="true" />
+          <div className="flex flex-col sm:flex-row sm:items-start gap-2.5 sm:gap-4 min-w-0">
+            <span className="w-9 h-9 sm:w-10 sm:h-10 rounded-[11px] bg-[#F2E8E4] text-[#B98283] flex items-center justify-center shrink-0">
+              <Compass className="w-[17px] h-[17px]" strokeWidth={1.7} aria-hidden="true" />
             </span>
-            <div className="min-w-0 space-y-1">
-              <h3 className="font-serif text-[22px] font-medium text-[#383331] leading-snug">
-                Acompanhar evolução
+            <div className="min-w-0 space-y-0.5 sm:space-y-1">
+              <h3 className="font-serif text-[19px] sm:text-[22px] font-medium text-[#383331] leading-tight">
+                Evolução
               </h3>
-              <p className="text-sm text-[#80636A] leading-snug mova-num">
+              <p className="text-xs sm:text-sm text-[#80636A] leading-snug mova-num">
                 {totalCompletedMicro > 0
-                  ? `${totalCompletedSteps} ${totalCompletedSteps === 1 ? 'passo concluído' : 'passos concluídos'}`
-                  : `${totalCompletedSteps} de ${totalSteps} passos concluídos`}
+                  ? `${totalCompletedSteps} ${totalCompletedSteps === 1 ? 'passo feito' : 'passos feitos'}`
+                  : `${totalCompletedSteps} de ${totalSteps} passos`}
               </p>
             </div>
           </div>
-          <ArrowRight className="w-5 h-5 text-[#80636A] shrink-0" strokeWidth={1.7} aria-hidden="true" />
+          <ArrowRight className="hidden sm:block w-5 h-5 text-[#80636A] shrink-0" strokeWidth={1.7} aria-hidden="true" />
         </button>
       </section>
     </div>
